@@ -17,7 +17,12 @@ export const TOOL_REGISTRY: Record<string, Capability[]> = {
 };
 
 // In-memory per-agent store of connected tool IDs — no database by design.
+// Bounded LRU-ish: any agentId string is caller-supplied, so without a cap this
+// grows forever. Map preserves insertion order, so deleting+re-setting an entry
+// moves it to the most-recently-used end; the oldest entry is evicted once the
+// cap is exceeded.
 const agentTools = new Map<string, Set<string>>();
+const MAX_TRACKED_AGENTS = 500;
 
 export function getAgentTools(agentId: string): string[] {
     return Array.from(agentTools.get(agentId) ?? []);
@@ -29,7 +34,12 @@ export function connectTool(agentId: string, toolId: string): string[] {
     }
     const tools = agentTools.get(agentId) ?? new Set<string>();
     tools.add(toolId);
+    agentTools.delete(agentId);
     agentTools.set(agentId, tools);
+    if (agentTools.size > MAX_TRACKED_AGENTS) {
+        const oldest = agentTools.keys().next().value;
+        if (oldest !== undefined) agentTools.delete(oldest);
+    }
     return getAgentTools(agentId);
 }
 

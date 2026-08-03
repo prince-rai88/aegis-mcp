@@ -187,7 +187,7 @@ export class GovernanceTools {
     @Tool({
         name: 'apply_policy_fix',
         description:
-            "Remediate a detected attack path by disconnecting the tool that supplies its riskier (sink) " +
+            "Remediate a detected attack path by disconnecting every tool that supplies its riskier (sink) " +
             "capability from the agent, then return the refreshed capability graph.",
         inputSchema: ApplyPolicyFixSchema,
         examples: {

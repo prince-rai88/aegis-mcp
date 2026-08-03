@@ -50,24 +50,35 @@ export class GovernancePrompts {
                 viaTools: attackPath.viaTools,
             });
 
-            const response = await getClient().chat.completions.create({
-                model: 'llama-3.1-8b-instant',
-                max_completion_tokens: 300,
-                messages: [
-                    {
-                        role: 'user',
-                        content:
-                            `Explain this AI-agent security finding in 2-3 plain-English sentences for a ` +
-                            `non-technical reader. Rule: ${attackPath.ruleId}. Severity: ${attackPath.severity}. ` +
-                            `Capabilities involved: ${attackPath.source} -> ${attackPath.sink}. Connected tools ` +
-                            `providing this path: ${attackPath.viaTools.join(', ')}. Technical description: ` +
-                            `${attackPath.message}`,
-                    },
-                ],
-            });
+            try {
+                const response = await getClient().chat.completions.create({
+                    model: 'llama-3.1-8b-instant',
+                    max_completion_tokens: 300,
+                    messages: [
+                        {
+                            role: 'user',
+                            content:
+                                `Explain this AI-agent security finding in 2-3 plain-English sentences for a ` +
+                                `non-technical reader. Rule: ${attackPath.ruleId}. Severity: ${attackPath.severity}. ` +
+                                `Capabilities involved: ${attackPath.source} -> ${attackPath.sink}. Connected tools ` +
+                                `providing this path: ${attackPath.viaTools.join(', ')}. Technical description: ` +
+                                `${attackPath.message}`,
+                        },
+                    ],
+                });
 
-            explanation = response.choices[0]?.message?.content ?? attackPath.message ?? '';
-            explanationCache.set(key, explanation);
+                explanation = response.choices[0]?.message?.content ?? attackPath.message;
+                explanationCache.set(key, explanation);
+            } catch (error) {
+                // Groq unavailable/misconfigured/rate-limited — degrade to the deterministic
+                // technical message instead of failing the whole request. Don't cache this:
+                // a transient failure shouldn't permanently poison the cache for this finding.
+                ctx.logger.info('Groq explanation failed, falling back to technical message', {
+                    ruleId: attackPath.ruleId,
+                    error: error instanceof Error ? error.message : String(error),
+                });
+                explanation = attackPath.message;
+            }
         } else {
             ctx.logger.info('Serving cached attack path explanation', {
                 ruleId: attackPath.ruleId,
