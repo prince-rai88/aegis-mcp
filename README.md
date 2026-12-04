@@ -71,7 +71,7 @@ Real, live-rendered screenshots — the actual widgets, fed the actual output of
 
 ![Attack path alert showing a critical exfiltration finding with a terminate button](docs/screenshots/attack-path-alert.png)
 
-After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0` — no attack paths, clean state.
+After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0`. Here both Gmail and Dropbox supply `SEND_EXTERNAL`, so both are disconnected and the agent is left with no tools.
 
 ---
 
@@ -125,32 +125,36 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A["1. Connect Gmail"] -->|connect_tool| B["READ_PRIVATE_DATA + SEND_EXTERNAL"]
-    B --> C["🟢 SAFE — riskScore 0"]
-    C --> D["2. Connect Dropbox"]
-    D -->|connect_tool| E["+ WRITE_DATA"]
+    A["1. Connect Slack"] -->|connect_tool| B["WRITE_PUBLIC + SEND_EXTERNAL"]
+    B --> C["No rule fires — riskScore 0\n(nothing private to leak yet)"]
+    C --> D["2. Connect Calendar"]
+    D -->|connect_tool| E["+ READ_PRIVATE_DATA"]
     E --> F["Detector checks policy table"]
-    F -->|source+sink both present| G["🚨 exfiltration DETECTED"]
+    F -->|source+sink both present| G["🚨 exfiltration + public-leak DETECTED"]
     G --> H["3. Render widgets"]
-    H -->|get_capability_graph| I["Graph edge turns RED — riskScore 1"]
+    H -->|get_capability_graph| I["Graph edges turn RED — riskScore 1"]
     H -->|explain_attack_path| J["Groq: plain-English summary"]
-    I --> K["4. Remediate"]
-    K -->|apply_policy_fix| L["Every tool supplying the sink\ncapability is disconnected"]
-    L --> M["Status cleared — riskScore 0"]
+    I --> K["4. Remediate exfiltration"]
+    K -->|apply_policy_fix| L["Every tool supplying SEND_EXTERNAL\nis disconnected (Slack)"]
+    L --> M["Both paths cleared — riskScore 0\nCalendar stays connected"]
 ```
+
+A single tool can be toxic on its own: Gmail and Dropbox each grant both `READ_PRIVATE_DATA` and `SEND_EXTERNAL`, so connecting either one alone already triggers `exfiltration`.
 
 ---
 
 ## 🛠️ Tool & Capability Registry
 
-| Tool | Tool ID | Granted Capabilities | Risk Profile |
+| Tool | Tool ID | Granted Capabilities | Rules it triggers on its own |
 |:---:|---|---|:---:|
-| 📧 | `gmail` | `READ_PRIVATE_DATA`, `SEND_EXTERNAL` | 🟠 High |
-| 📦 | `dropbox` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `SEND_EXTERNAL` | 🟠 High |
-| 🗄️ | `postgres` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `DELETE_DATA` | 🔴 Critical |
-| 💬 | `slack` | `WRITE_PUBLIC`, `SEND_EXTERNAL` | 🟡 Medium |
-| 💻 | `filesystem` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `EXECUTE` | 🔴 Critical |
-| 📅 | `calendar` | `READ_PRIVATE_DATA`, `WRITE_DATA` | 🟢 Low |
+| 📧 | `gmail` | `READ_PRIVATE_DATA`, `SEND_EXTERNAL` | 🔴 `exfiltration` |
+| 📦 | `dropbox` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `SEND_EXTERNAL` | 🔴 `exfiltration` |
+| 🗄️ | `postgres` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `DELETE_DATA` | none |
+| 💬 | `slack` | `WRITE_PUBLIC`, `SEND_EXTERNAL` | none |
+| 💻 | `filesystem` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `EXECUTE` | none |
+| 📅 | `calendar` | `READ_PRIVATE_DATA`, `WRITE_DATA` | none |
+
+Risk comes from combinations: Postgres + Filesystem triggers `destructive`, and any private-data reader + Slack triggers `exfiltration` and `public-leak`.
 
 ## 🎯 Toxic-Combination Policy Rules
 
