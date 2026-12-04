@@ -6,6 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Connect tools to a sample AI agent and see which permission combinations Aegis flags." />
     <title>Aegis · Agent permission playground</title>
+    <script>
+      // Apply the saved theme, or the system one, before the first paint.
+      try {
+        var saved = localStorage.getItem('aegis-theme')
+        var theme = saved === 'light' || saved === 'dark' ? saved : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        document.documentElement.dataset.theme = theme
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

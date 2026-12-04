@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { LayoutList, ShieldHalf, Undo2 } from 'lucide-react'
+import { LayoutList, Moon, ShieldHalf, Sun, Undo2 } from 'lucide-react'
 import { AgentHeader } from '@/components/AgentHeader'
 import { FindingsPanel } from '@/components/FindingsPanel'
 import { FleetView } from '@/components/FleetView'
@@ -9,11 +9,23 @@ import { ScoreTiles } from '@/components/ScoreTiles'
 import { ToolLibrary } from '@/components/ToolLibrary'
 import { Button } from '@/components/ui/button'
 import { useActiveAgent, usePlayground, type Agent } from '@/state/playground'
+import { useTheme } from '@/state/theme'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 function isTextInput(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+}
+
+function ThemeToggle() {
+  const theme = useTheme((s) => s.theme)
+  const toggleTheme = useTheme((s) => s.toggleTheme)
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <Button variant="ghost" size="icon-sm" aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`} onClick={toggleTheme}>
+      {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+    </Button>
+  )
 }
 
 function AgentView({ agent }: { agent: Agent }) {
@@ -80,6 +92,7 @@ export default function App() {
             <Undo2 aria-hidden="true" />
             Undo
           </Button>
+          <ThemeToggle />
         </div>
       </header>
 
