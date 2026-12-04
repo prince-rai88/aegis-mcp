@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type RefObject } from 'react'
 import { Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CAP_LABELS, listRules, planDisconnectFix, toolLabel, type AttackPath } from '@/engine/adapter'
@@ -8,18 +8,34 @@ import { ClearBadge, SeverityBadge } from './severity'
 
 function FindingCard({ path, tools, scoreBefore }: { path: AttackPath; tools: string[]; scoreBefore: number }) {
   const applyFix = usePlayground((s) => s.applyFix)
+  const setPreview = usePlayground((s) => s.setPreview)
+  const setPinned = usePlayground((s) => s.setPinned)
+  const highlighted = usePlayground((s) => s.pinned?.kind === 'path' && s.pinned.ruleId === path.ruleId)
   const [explaining, setExplaining] = useState(false)
   const id = useId()
   const plan = useMemo(() => planDisconnectFix(tools, path.ruleId), [tools, path.ruleId])
   const title = ruleTitle(path.ruleId)
 
   if (!plan) return null
+  // Hovering or focusing the card previews its path on the graph; the Apply
+  // fix button previews what the fix removes (spec §8).
+  const previewPath = () => setPreview({ kind: 'path', ruleId: path.ruleId })
+  const previewFix = () => setPreview({ kind: 'fix', ruleId: path.ruleId })
+  const clearPreview = () => setPreview(null)
+  const leavesCard = (event: FocusEvent) => !event.currentTarget.contains(event.relatedTarget as Node | null)
   const removedNames = joinNames(plan.removed.map(toolLabel))
   const remaining = plan.after.paths.length
 
   return (
     <li>
-      <article aria-labelledby={`${id}-title`} className="rounded-xl border bg-card p-4">
+      <article
+        aria-labelledby={`${id}-title`}
+        className="rounded-xl border bg-card p-4"
+        onMouseEnter={previewPath}
+        onMouseLeave={clearPreview}
+        onFocus={previewPath}
+        onBlur={(event) => leavesCard(event) && clearPreview()}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <SeverityBadge severity={path.severity} />
           <h3 id={`${id}-title`} className="font-display text-base font-semibold">
@@ -45,8 +61,26 @@ function FindingCard({ path, tools, scoreBefore }: { path: AttackPath; tools: st
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" aria-describedby={`${id}-preview`} onClick={() => applyFix(path.ruleId)}>
+          <Button
+            size="sm"
+            aria-describedby={`${id}-preview`}
+            onClick={() => applyFix(path.ruleId)}
+            onMouseEnter={previewFix}
+            onMouseLeave={previewPath}
+            onFocus={(event) => {
+              event.stopPropagation()
+              previewFix()
+            }}
+          >
             Apply fix
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={highlighted}
+            onClick={() => setPinned(highlighted ? null : { kind: 'path', ruleId: path.ruleId })}
+          >
+            Highlight path
           </Button>
           <Button
             size="sm"

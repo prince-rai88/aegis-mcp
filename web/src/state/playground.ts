@@ -19,8 +19,20 @@ interface Snapshot {
   lastFix: LastFix | null
 }
 
+/**
+ * What the graph emphasises. `node`: a node and its neighbours. `path`: the
+ * tools and capabilities of one finding. `fix`: what that finding's fix removes.
+ */
+export type GraphFocus = { kind: 'node'; id: string } | { kind: 'path'; ruleId: string } | { kind: 'fix'; ruleId: string }
+
 interface PlaygroundState extends Snapshot {
   past: Snapshot[]
+  /** Selection the user made (clicked node, "Highlight path"). */
+  pinned: GraphFocus | null
+  /** Transient emphasis while hovering or focusing a finding. Wins over `pinned`. */
+  preview: GraphFocus | null
+  setPinned: (focus: GraphFocus | null) => void
+  setPreview: (focus: GraphFocus | null) => void
   connect: (toolId: string) => void
   disconnect: (toolId: string) => void
   /** Apply the engine's disconnect fix for a rule. Returns the tools removed, or null if the rule isn't firing. */
@@ -29,7 +41,13 @@ interface PlaygroundState extends Snapshot {
   reset: () => void
 }
 
-const initial: Snapshot & { past: Snapshot[] } = { connected: [], lastFix: null, past: [] }
+const initial: Snapshot & Pick<PlaygroundState, 'past' | 'pinned' | 'preview'> = {
+  connected: [],
+  lastFix: null,
+  past: [],
+  pinned: null,
+  preview: null,
+}
 
 /** Keep connected tools in registry order, so the UI is stable regardless of click order. */
 function inRegistryOrder(toolIds: string[]): string[] {
@@ -39,7 +57,8 @@ function inRegistryOrder(toolIds: string[]): string[] {
 export const usePlayground = create<PlaygroundState>()((set, get) => {
   const commit = (next: Snapshot) => {
     const { connected, lastFix, past } = get()
-    set({ ...next, past: [...past, { connected, lastFix }] })
+    // The tools change, so any graph emphasis may point at things that are gone.
+    set({ ...next, past: [...past, { connected, lastFix }], pinned: null, preview: null })
   }
 
   return {
@@ -73,8 +92,11 @@ export const usePlayground = create<PlaygroundState>()((set, get) => {
       const { past } = get()
       const previous = past[past.length - 1]
       if (!previous) return
-      set({ ...previous, past: past.slice(0, -1) })
+      set({ ...previous, past: past.slice(0, -1), pinned: null, preview: null })
     },
+
+    setPinned: (pinned) => set({ pinned }),
+    setPreview: (preview) => set({ preview }),
 
     reset: () => set(initial),
   }

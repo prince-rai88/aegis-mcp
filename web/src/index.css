@@ -97,6 +97,89 @@
   }
 }
 
+/*
+ * Capability graph. React Flow v13 picks light or dark colours from the OS
+ * (light-dark()), so pin its variables to the page theme's tokens instead.
+ */
+.aegis-flow .react-flow {
+  color-scheme: inherit;
+  --xy-background-color: var(--background);
+  --xy-background-pattern-color: var(--border-strong);
+  --xy-edge-stroke: var(--border-strong);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-muted);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: 0 0 0 1px var(--border);
+  --xy-attribution-background-color: var(--surface);
+}
+
+.aegis-flow .react-flow__attribution a {
+  color: var(--muted-text);
+}
+
+.aegis-flow .react-flow__node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.aegis-plain-path {
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  fill: none;
+}
+
+.aegis-danger-path {
+  fill: none;
+}
+
+/* Critical: thick, long dashes. High: thinner, short dashes. */
+.aegis-danger-path--critical {
+  stroke: var(--critical);
+  stroke-width: 2.75;
+  stroke-dasharray: 9 5;
+  animation: aegis-dash-critical 0.9s linear infinite;
+}
+
+.aegis-danger-path--high {
+  stroke: var(--high);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+  animation: aegis-dash-high 0.7s linear infinite;
+}
+
+@keyframes aegis-dash-critical {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+@keyframes aegis-dash-high {
+  to {
+    stroke-dashoffset: -7;
+  }
+}
+
+.aegis-emphasis--dimmed {
+  opacity: 0.15;
+}
+
+.aegis-emphasis--removing {
+  opacity: 0.45;
+  stroke-dasharray: 2 5;
+  animation: none;
+}
+
+.aegis-legend-line {
+  animation: none;
+}
+
+.aegis-legend-line.aegis-plain-path {
+  stroke-width: 2;
+}
+
 @layer base {
   * {
     @apply border-border;

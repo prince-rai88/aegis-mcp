@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { ShieldHalf, Undo2 } from 'lucide-react'
 import { FindingsPanel } from '@/components/FindingsPanel'
+import { GraphView } from '@/graph/GraphView'
 import { PermissionList } from '@/components/PermissionList'
 import { ScoreTiles } from '@/components/ScoreTiles'
 import { ToolLibrary } from '@/components/ToolLibrary'
@@ -57,7 +58,8 @@ export default function App() {
           <div className="[grid-area:tools]">
             <ToolLibrary />
           </div>
-          <div className="[grid-area:graph]">
+          <div className="grid gap-6 [grid-area:graph]">
+            <GraphView />
             <PermissionList />
           </div>
           <div className="[grid-area:findings]">
