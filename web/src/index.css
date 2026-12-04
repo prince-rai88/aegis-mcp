@@ -1,0 +1,206 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+/* `dark:` utilities follow the data-theme attribute on <html>, not the OS setting. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Map Aegis tokens onto the variable names shadcn/ui components expect.
+ * Note: shadcn's "accent" is a hover fill, so the Aegis brand accent maps to
+ * "primary" instead.
+ */
+:root {
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--surface-muted);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-muted);
+  --muted-foreground: var(--muted-text);
+  --accent-shadcn: var(--surface-muted);
+  --destructive: var(--critical);
+  --input: var(--border-strong);
+  --ring: var(--accent);
+
+  --radius: 12px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent-shadcn);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-critical: var(--critical);
+  --color-high: var(--high);
+  --color-clear: var(--clear);
+
+  /* Spec §7: radius 10-14px. Tailwind's default spacing step is already 4px. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/*
+ * Spec §6 layout. Below 900px: one column, findings first, then tools, then
+ * the graph. From 1200px: tools 260px | graph | findings 340px.
+ * DOM order is tools, graph, findings, so keyboard order follows the
+ * act-then-review flow on desktop.
+ */
+@layer components {
+  .playground-grid {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'findings' 'tools' 'graph';
+  }
+
+  @media (min-width: 900px) {
+    .playground-grid {
+      grid-template-columns: 260px minmax(0, 1fr);
+      grid-template-areas:
+        'tools findings'
+        'tools graph';
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .playground-grid {
+      grid-template-columns: 260px minmax(0, 1fr) 340px;
+      grid-template-areas: 'tools graph findings';
+    }
+  }
+}
+
+/*
+ * Capability graph. React Flow v13 picks light or dark colours from the OS
+ * (light-dark()), so pin its variables to the page theme's tokens instead.
+ */
+.aegis-flow .react-flow {
+  color-scheme: inherit;
+  --xy-background-color: var(--background);
+  --xy-background-pattern-color: var(--border-strong);
+  --xy-edge-stroke: var(--border-strong);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-muted);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: 0 0 0 1px var(--border);
+  --xy-attribution-background-color: var(--surface);
+}
+
+.aegis-flow .react-flow__attribution a {
+  color: var(--muted-text);
+}
+
+.aegis-flow .react-flow__node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.aegis-plain-path {
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  fill: none;
+}
+
+.aegis-danger-path {
+  fill: none;
+}
+
+/* Critical: thick, long dashes. High: thinner, short dashes. */
+.aegis-danger-path--critical {
+  stroke: var(--critical);
+  stroke-width: 2.75;
+  stroke-dasharray: 9 5;
+  animation: aegis-dash-critical 0.9s linear infinite;
+}
+
+.aegis-danger-path--high {
+  stroke: var(--high);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+  animation: aegis-dash-high 0.7s linear infinite;
+}
+
+@keyframes aegis-dash-critical {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+@keyframes aegis-dash-high {
+  to {
+    stroke-dashoffset: -7;
+  }
+}
+
+.aegis-emphasis--dimmed {
+  opacity: 0.15;
+}
+
+.aegis-emphasis--removing {
+  opacity: 0.45;
+  stroke-dasharray: 2 5;
+  animation: none;
+}
+
+.aegis-legend-line {
+  animation: none;
+}
+
+.aegis-legend-line.aegis-plain-path {
+  stroke-width: 2;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

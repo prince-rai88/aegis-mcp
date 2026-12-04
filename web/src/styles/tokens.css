@@ -1,0 +1,46 @@
+/*
+ * Aegis design tokens. This file is the single source of colour values:
+ * src/styles/contrast.test.ts reads it and checks WCAG contrast for both
+ * themes, so keep one `--name: #RRGGBB;` declaration per line.
+ *
+ * Direction: industrial safety signage (ANSI Z535). The chrome is neutral
+ * graphite (dark) or sign-stock white (light), and colour is reserved for
+ * meaning: red = danger (critical), orange = warning (high), green = safe
+ * condition (clear), blue = information and actions (accent).
+ *
+ *   --on-accent      text on accent fills
+ *   --border-strong  outlines of controls, which need 3:1 (--border is decorative)
+ *   --surface-muted  subtle fills (hover, muted chips)
+ */
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #161719;
+  --surface: #1f2023;
+  --surface-muted: #292b2f;
+  --border: #33363b;
+  --border-strong: #767b83;
+  --text: #f2f0eb;
+  --muted-text: #a8abb0;
+  --accent: #5b9bff;
+  --on-accent: #161719;
+  --critical: #ff5a5f;
+  --high: #ff9f43;
+  --clear: #3dd68c;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #f2f3f4;
+  --surface: #ffffff;
+  --surface-muted: #e8eaec;
+  --border: #d2d5d9;
+  --border-strong: #757a81;
+  --text: #16171a;
+  --muted-text: #52565d;
+  --accent: #0050b3;
+  --on-accent: #ffffff;
+  --critical: #c8102e;
+  --high: #b24300;
+  --clear: #00754a;
+}

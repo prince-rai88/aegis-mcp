@@ -9,6 +9,8 @@ import {
     type Capability,
 } from './capability.js';
 import { detectAttackPaths, computeRiskScore } from './detector.js';
+import { buildCapabilityGraph } from './graph.js';
+import { toolsSupplyingSink } from './remediation.js';
 
 const ConnectToolSchema = z.object({
     agentId: z.string().describe('ID of the agent to connect the tool to'),
@@ -23,46 +25,6 @@ const ApplyPolicyFixSchema = z.object({
     agentId: z.string().describe('ID of the agent to fix'),
     ruleId: z.string().describe("ID of the detected policy rule to remediate (e.g. 'exfiltration')"),
 });
-
-const CAP_LABELS: Record<Capability, string> = {
-    READ_PRIVATE_DATA: 'Read Private Data',
-    READ_PUBLIC_DATA: 'Read Public Data',
-    WRITE_DATA: 'Write Data',
-    WRITE_PUBLIC: 'Write Public',
-    SEND_EXTERNAL: 'Send External',
-    DELETE_DATA: 'Delete Data',
-    EXECUTE: 'Execute',
-};
-
-function toolLabel(toolId: string): string {
-    return toolId.charAt(0).toUpperCase() + toolId.slice(1);
-}
-
-function buildCapabilityGraph(agentId: string) {
-    const tools = getAgentTools(agentId);
-    const effectiveCaps = getEffectiveCapabilities(agentId);
-    const attackPaths = detectAttackPaths(agentId);
-    const riskScore = computeRiskScore(attackPaths);
-
-    const nodes = [
-        { id: 'agent', type: 'agent' as const, label: agentId },
-        ...tools.map((toolId) => ({ id: `tool:${toolId}`, type: 'tool' as const, label: toolLabel(toolId) })),
-        ...effectiveCaps.map((cap) => ({ id: `cap:${cap}`, type: 'capability' as const, label: CAP_LABELS[cap] })),
-    ];
-
-    const edges: { id: string; source: string; target: string; danger: boolean }[] = [];
-    let edgeIndex = 0;
-    for (const toolId of tools) {
-        for (const cap of TOOL_REGISTRY[toolId] ?? []) {
-            const danger = attackPaths.some(
-                (path) => (path.source === cap || path.sink === cap) && path.viaTools.includes(toolId)
-            );
-            edges.push({ id: `e${++edgeIndex}`, source: `tool:${toolId}`, target: `cap:${cap}`, danger });
-        }
-    }
-
-    return { agentId, nodes, edges, attackPaths, riskScore };
-}
 
 export class GovernanceTools {
     @Tool({
@@ -209,14 +171,9 @@ export class GovernanceTools {
                 return { error: `No active attack path found for rule '${args.ruleId}' on agent '${args.agentId}'` };
             }
 
-            // Disconnect every currently-connected tool that supplies the riskier
-            // (sink) capability. A single-tool removal isn't guaranteed to clear the
-            // rule when more than one connected tool independently supplies the sink
-            // (e.g. both gmail and dropbox grant SEND_EXTERNAL) — removing all of
-            // them for this sink is what actually guarantees the rule stops firing.
-            const removedTools = getAgentTools(args.agentId).filter((toolId) =>
-                TOOL_REGISTRY[toolId]?.includes(target.sink as Capability)
-            );
+            // Disconnect every connected tool that supplies the riskier (sink)
+            // capability; see toolsSupplyingSink for why it must be all of them.
+            const removedTools = toolsSupplyingSink(getAgentTools(args.agentId), target.sink as Capability);
             for (const toolId of removedTools) {
                 disconnectTool(args.agentId, toolId);
             }
