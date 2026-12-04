@@ -8,7 +8,7 @@ import { CAP_LABELS, type Capability, type FixOption, type Severity } from './ad
 
 interface RuleCopy {
   title: string
-  /** Static "Example scenario" text (spec §8). Not generated. */
+  /** Static "Example scenario" text. Not generated. */
   example: string
 }
 

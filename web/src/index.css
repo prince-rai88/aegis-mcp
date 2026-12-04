@@ -54,7 +54,7 @@
   --color-high: var(--high);
   --color-clear: var(--clear);
 
-  /* Spec §7: radius 10-14px. Tailwind's default spacing step is already 4px. */
+  /* Radius 10-14px. Tailwind's default spacing step is already 4px. */
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
@@ -66,7 +66,7 @@
 }
 
 /*
- * Spec §6 layout. Below 900px: one column, findings first, then tools, then
+ * Layout. Below 900px: one column, findings first, then tools, then
  * the graph. From 1200px: tools 260px | graph | findings 340px.
  * DOM order is tools, graph, findings, so keyboard order follows the
  * act-then-review flow on desktop.

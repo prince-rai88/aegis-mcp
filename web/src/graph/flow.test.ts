@@ -8,7 +8,7 @@ function allToolSets(): string[][] {
   return Array.from({ length: 2 ** tools.length }, (_, mask) => tools.filter((_, i) => mask & (1 << i)))
 }
 
-describe("Phase 3: every red edge matches the engine's danger flag", () => {
+describe("every red edge matches the engine's danger flag", () => {
   it.each(allToolSets().map((tools) => [tools.join(' + ') || '(none)', tools] as const))('%s', (_, tools) => {
     const evaluation = evaluate(tools)
     const flow = buildFlow(evaluation)

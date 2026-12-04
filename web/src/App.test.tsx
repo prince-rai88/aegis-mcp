@@ -19,7 +19,7 @@ async function tabTo(user: UserEvent, name: string | RegExp): Promise<HTMLElemen
 
 const liveRegion = () => document.querySelector('[aria-live="polite"]')
 
-describe('Phase 2: the demo works by keyboard', () => {
+describe('the demo works by keyboard', () => {
   beforeEach(() => {
     usePlayground.getState().reset()
     document.body.focus()

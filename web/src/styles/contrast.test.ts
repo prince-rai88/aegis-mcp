@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** WCAG contrast for the design tokens in tokens.css, in both themes (spec §7, §9). */
+/** WCAG contrast for the design tokens in tokens.css, in both themes. */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 

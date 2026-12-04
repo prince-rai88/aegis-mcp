@@ -11,7 +11,7 @@ import {
   toolCapabilities,
 } from './adapter'
 
-// AEGIS_UI_SPEC.md §2, run against the real engine.
+// Expected results for single tools and known combinations, run against the real engine.
 const EXPECTED: { tools: string[]; score: number; rules: string[] }[] = [
   { tools: ['gmail'], score: 1, rules: ['exfiltration'] },
   { tools: ['dropbox'], score: 1, rules: ['exfiltration'] },
@@ -26,7 +26,7 @@ const EXPECTED: { tools: string[]; score: number; rules: string[] }[] = [
 
 const ruleIds = (toolIds: string[]) => evaluate(toolIds).paths.map((p) => p.ruleId).sort()
 
-describe('engine adapter: spec §2 expected results', () => {
+describe('engine adapter: expected results', () => {
   it.each(EXPECTED)('$tools → score $score, rules $rules', ({ tools, score, rules }) => {
     const result = evaluate(tools)
     expect(result.score).toBe(score)

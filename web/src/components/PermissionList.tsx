@@ -8,7 +8,7 @@ import { severityText } from './severity-styles'
 
 /**
  * What the agent can do, as text. Also the text equivalent of the graph
- * (spec §9) once the graph arrives.
+ * for anyone who cannot use the graph.
  */
 export function PermissionList() {
   const evaluation = useEvaluation()

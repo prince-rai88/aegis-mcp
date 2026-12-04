@@ -61,7 +61,7 @@ function FindingCard({ path, evaluation }: { path: AttackPath; evaluation: Evalu
   const [recommended, ...others] = options
   if (!recommended) return null
   // Hovering or focusing the card previews its path on the graph; a fix
-  // button previews what that fix removes (spec §8).
+  // button previews what that fix removes.
   const previewPath = () => setPreview({ kind: 'path', ruleId: path.ruleId })
   const previewFix = (optionId: string) => setPreview({ kind: 'fix', ruleId: path.ruleId, optionId })
   const clearPreview = () => setPreview(null)

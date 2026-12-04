@@ -1,6 +1,6 @@
 # Aegis web playground
 
-A no-login playground for the Aegis engine, built from [`AEGIS_UI_SPEC.md`](../AEGIS_UI_SPEC.md). It has no backend: the browser runs the real engine, imported from [`src/modules/governance`](../src/modules/governance) through [`src/engine/adapter.ts`](src/engine/adapter.ts).
+A no-login playground for the Aegis engine. It has no backend: the browser runs the real engine, imported from [`src/modules/governance`](../src/modules/governance) through [`src/engine/adapter.ts`](src/engine/adapter.ts).
 
 ```bash
 cd web
