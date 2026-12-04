@@ -2,9 +2,64 @@ import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type RefO
 import { Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { listRules, planFixes, type AttackPath, type Evaluation, type FixOption } from '@/engine/adapter'
-import { fixAction, fixConsequence, fixResult, joinNames, ruleExample, ruleTitle } from '@/engine/copy'
-import { useEvaluation, useLastFix, usePlayground, type LastFix } from '@/state/playground'
+import { fixAction, fixConsequence, fixResult, formatScore, joinNames, ruleExample, ruleTitle } from '@/engine/copy'
+import { useBeforeFixEvaluation, useEvaluation, useLastFix, usePlayground, type LastFix } from '@/state/playground'
 import { ClearBadge, SeverityBadge } from './severity'
+
+/** Removing one permission is not something the MCP server can enforce today, so it is labelled as a simulation. */
+const SIMULATION_NOTE =
+  'Removing one permission is a simulation. Enforcing it needs a narrower scope in the integration, such as a read-only OAuth scope.'
+
+function SimulationTag() {
+  // The leading space keeps "...Dropbox. Simulation" apart for screen readers.
+  return (
+    <>
+      {' '}
+      <span className="ml-1 inline-flex items-center rounded border border-dashed border-border-strong px-1.5 align-middle text-xs font-normal text-muted-foreground">
+        Simulation
+      </span>
+    </>
+  )
+}
+
+const removedCount = (evaluation: Evaluation) => Object.values(evaluation.revoked).reduce((n, caps) => n + caps.length, 0)
+
+/** The agent before and after the fix, side by side, from the engine. */
+function BeforeAfterTable({ before, after }: { before: Evaluation; after: Evaluation }) {
+  const rows: [string, string | number, string | number][] = [
+    ['Risk score', formatScore(before.score), formatScore(after.score)],
+    ['Attack paths', before.paths.length, after.paths.length],
+    ['Tools connected', before.tools.length, after.tools.length],
+    ['Permissions removed', removedCount(before), removedCount(after)],
+  ]
+  return (
+    <table className="mt-3 w-full text-left text-sm">
+      <caption className="sr-only">Before and after the fix</caption>
+      <thead className="text-muted-foreground">
+        <tr>
+          <td />
+          <th scope="col" className="pb-1 text-right font-normal">
+            Before
+          </th>
+          <th scope="col" className="pb-1 text-right font-normal">
+            After
+          </th>
+        </tr>
+      </thead>
+      <tbody className="tabular-nums">
+        {rows.map(([label, b, a]) => (
+          <tr key={label} className="border-t">
+            <th scope="row" className="py-1 font-normal text-muted-foreground">
+              {label}
+            </th>
+            <td className="py-1 text-right">{b}</td>
+            <td className="py-1 text-right font-medium">{a}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
 function FixOptionItem({
   option,
@@ -23,7 +78,10 @@ function FixOptionItem({
   return (
     <li className="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
       <div id={id}>
-        <p className="font-medium">{action}</p>
+        <p className="font-medium">
+          {action}
+          {option.kind === 'revoke' && <SimulationTag />}
+        </p>
         <p className="text-muted-foreground">{fixConsequence(option, evaluation.names)}</p>
         <p className="text-muted-foreground">{fixResult(option, evaluation.score)}</p>
       </div>
@@ -92,9 +150,11 @@ function FindingCard({ path, evaluation }: { path: AttackPath; evaluation: Evalu
         <div id={`${id}-preview`} className="mt-3 rounded-lg bg-muted p-3 text-sm">
           <p>
             <span className="font-medium">Recommended fix:</span> {fixAction(recommended, evaluation.names)}.
+            {recommended.kind === 'revoke' && <SimulationTag />}
           </p>
           <p className="mt-1 text-muted-foreground">{fixConsequence(recommended, evaluation.names)}</p>
           <p className="mt-1 text-muted-foreground">{fixResult(recommended, evaluation.score)}</p>
+          {recommended.kind === 'revoke' && <p className="mt-1 text-xs text-muted-foreground">{SIMULATION_NOTE}</p>}
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
@@ -173,14 +233,15 @@ function fixGerund(fix: LastFix, names: Record<string, string>) {
 
 function FixNotice({
   fix,
-  names,
+  evaluation,
   headingRef,
 }: {
   fix: LastFix
-  names: Record<string, string>
+  evaluation: Evaluation
   headingRef: RefObject<HTMLHeadingElement | null>
 }) {
   const undo = usePlayground((s) => s.undo)
+  const before = useBeforeFixEvaluation()
   const ref = useRef<HTMLDivElement>(null)
 
   // The finding the user acted on is gone, so move focus to the result.
@@ -191,8 +252,11 @@ function FixNotice({
   return (
     <div ref={ref} tabIndex={-1} role="status" className="rounded-xl border border-border-strong bg-card p-4 text-sm">
       <p>
-        Fixed <span className="font-medium">{ruleTitle(fix.ruleId)}</span> by {fixGerund(fix, names)}.
+        Fixed <span className="font-medium">{ruleTitle(fix.ruleId)}</span> by {fixGerund(fix, evaluation.names)}.
+        {fix.kind === 'revoke' && <SimulationTag />}
       </p>
+      {fix.kind === 'revoke' && <p className="mt-1 text-xs text-muted-foreground">{SIMULATION_NOTE}</p>}
+      {before && <BeforeAfterTable before={before} after={evaluation} />}
       <Button
         size="sm"
         variant="outline"
@@ -221,7 +285,7 @@ export function FindingsPanel() {
         Findings
       </h2>
 
-      {lastFix && <FixNotice fix={lastFix} names={evaluation.names} headingRef={headingRef} />}
+      {lastFix && <FixNotice fix={lastFix} evaluation={evaluation} headingRef={headingRef} />}
 
       {!hasTools && !lastFix && (
         <p className="rounded-xl border border-dashed border-border-strong p-4 text-sm text-muted-foreground">

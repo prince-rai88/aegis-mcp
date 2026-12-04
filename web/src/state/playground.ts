@@ -46,6 +46,8 @@ export interface LastFix {
   tools: string[]
   scoreBefore: number
   pathsBefore: number
+  /** The agent's tools and removed permissions before the fix, for the before/after comparison. */
+  before: { tools: string[]; revoked: Revoked }
 }
 
 /**
@@ -82,6 +84,8 @@ interface PlaygroundState extends Snapshot {
   pinned: GraphFocus | null
   /** Transient emphasis while hovering or focusing a finding. Wins over `pinned`. */
   preview: GraphFocus | null
+  /** After a fix, whether the graph shows the agent as it is now or as it was before the fix. */
+  graphShows: 'after' | 'before'
 
   connect: (toolId: string) => void
   disconnect: (toolId: string) => void
@@ -113,9 +117,13 @@ interface PlaygroundState extends Snapshot {
 
   setPinned: (focus: GraphFocus | null) => void
   setPreview: (focus: GraphFocus | null) => void
+  setGraphShows: (shows: 'after' | 'before') => void
 }
 
-type Data = Pick<PlaygroundState, 'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview'>
+type Data = Pick<
+  PlaygroundState,
+  'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview' | 'graphShows'
+>
 
 const initialData = (): Data => ({
   workspace: defaultWorkspace(),
@@ -125,6 +133,7 @@ const initialData = (): Data => ({
   past: [],
   pinned: null,
   preview: null,
+  graphShows: 'after',
 })
 
 const builtInIds = new Set(Object.keys(makeCatalog().registry))
@@ -168,6 +177,7 @@ export const usePlayground = create<PlaygroundState>()(
           past: [...past, { workspace: before, lastFix: lastBefore }],
           pinned: null,
           preview: null,
+          graphShows: 'after',
           ...extra,
         })
       }
@@ -220,6 +230,7 @@ export const usePlayground = create<PlaygroundState>()(
               tools: option.tools,
               scoreBefore: before.score,
               pathsBefore: before.paths.length,
+              before: { tools: before.tools, revoked: before.revoked },
             },
           )
           return option
@@ -246,6 +257,7 @@ export const usePlayground = create<PlaygroundState>()(
             past: past.slice(0, -1),
             pinned: null,
             preview: null,
+            graphShows: 'after',
             ...(agentStillThere ? {} : { view: 'fleet' as const }),
           })
         },
@@ -254,7 +266,7 @@ export const usePlayground = create<PlaygroundState>()(
 
         openAgent: (agentId) => {
           if (!get().workspace.agents.some((a) => a.id === agentId)) return
-          set({ activeAgentId: agentId, view: 'agent', pinned: null, preview: null })
+          set({ activeAgentId: agentId, view: 'agent', pinned: null, preview: null, graphShows: 'after' })
         },
 
         showFleet: () => set({ view: 'fleet', pinned: null, preview: null }),
@@ -358,6 +370,7 @@ export const usePlayground = create<PlaygroundState>()(
 
         setPinned: (pinned) => set({ pinned }),
         setPreview: (preview) => set({ preview }),
+        setGraphShows: (graphShows) => set({ graphShows, pinned: null, preview: null }),
       }
     },
     {
@@ -403,6 +416,25 @@ export function useEvaluation(): Evaluation {
   const agent = useActiveAgent()
   const catalog = useCatalog()
   return useMemo(() => (agent ? evaluateAgent(agent, catalog) : evaluate(EMPTY, catalog)), [agent, catalog])
+}
+
+/** The engine's evaluation of the open agent as it was before the last fix, or null if there was no fix. */
+export function useBeforeFixEvaluation(): Evaluation | null {
+  const agent = useActiveAgent()
+  const lastFix = useLastFix()
+  const catalog = useCatalog()
+  return useMemo(
+    () => (agent && lastFix ? evaluate(lastFix.before.tools, catalog, agent.name, lastFix.before.revoked) : null),
+    [agent, lastFix, catalog],
+  )
+}
+
+/** What the graph should draw: the open agent now, or before the last fix while comparing. */
+export function useGraphEvaluation(): { evaluation: Evaluation; showingBefore: boolean } {
+  const now = useEvaluation()
+  const before = useBeforeFixEvaluation()
+  const shows = usePlayground((s) => s.graphShows)
+  return shows === 'before' && before ? { evaluation: before, showingBefore: true } : { evaluation: now, showingBefore: false }
 }
 
 /** The engine's evaluation of every agent, for the fleet view. */

@@ -10,7 +10,8 @@ import {
   type OnNodesChange,
 } from '@xyflow/react'
 import { Button } from '@/components/ui/button'
-import { useEvaluation, usePlayground } from '@/state/playground'
+import { formatScore } from '@/engine/copy'
+import { useGraphEvaluation, useLastFix, usePlayground, type GraphFocus } from '@/state/playground'
 import { DangerEdge, PlainEdge } from './edges'
 import { applyFocus, buildFlow, describeFocus, type AegisNode } from './flow'
 import { AgentNode, CapabilityNode, ToolNode } from './nodes'
@@ -25,19 +26,30 @@ const FIT = { padding: { top: '24px', bottom: '24px', left: '24px', right: '64px
 const reducedMotion = () =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function Canvas() {
-  const evaluation = useEvaluation()
+/**
+ * The focus the graph applies. Findings and fixes describe the agent as it is
+ * now, so while the graph shows the agent before a fix only a selected node counts.
+ */
+function useFocus(showingBefore: boolean): GraphFocus | null {
   const pinned = usePlayground((s) => s.pinned)
   const preview = usePlayground((s) => s.preview)
+  if (showingBefore) return pinned?.kind === 'node' ? pinned : null
+  return preview ?? pinned
+}
+
+function Canvas() {
+  const { evaluation, showingBefore } = useGraphEvaluation()
+  const focus = useFocus(showingBefore)
+  const pinned = usePlayground((s) => s.pinned)
   const setPinned = usePlayground((s) => s.setPinned)
   const { fitView } = useReactFlow()
 
   const base = useMemo(() => buildFlow(evaluation), [evaluation])
   const { nodes, edges } = useMemo(() => {
-    const flow = applyFocus(base, preview ?? pinned, evaluation)
+    const flow = applyFocus(base, focus, evaluation)
     const selectedId = pinned?.kind === 'node' ? pinned.id : null
     return { nodes: flow.nodes.map((n) => ({ ...n, selected: n.id === selectedId })), edges: flow.edges }
-  }, [base, preview, pinned, evaluation])
+  }, [base, focus, pinned, evaluation])
 
   // Refit whenever the set of nodes changes (a tool added, removed or fixed).
   const nodeKey = base.nodes.map((n) => n.id).join('|')
@@ -109,12 +121,40 @@ function Legend() {
   )
 }
 
+/** After a fix: switch the graph between the agent before the fix and now. */
+function BeforeAfterToggle() {
+  const shows = usePlayground((s) => s.graphShows)
+  const setGraphShows = usePlayground((s) => s.setGraphShows)
+  return (
+    <div role="group" aria-label="Compare with before the fix" className="inline-flex rounded-md border p-0.5">
+      {(['before', 'after'] as const).map((value) => (
+        <Button
+          key={value}
+          size="xs"
+          variant={shows === value ? 'default' : 'ghost'}
+          aria-pressed={shows === value}
+          onClick={() => setGraphShows(value)}
+        >
+          {value === 'before' ? 'Before fix' : 'After fix'}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 export function GraphView() {
-  const evaluation = useEvaluation()
+  const { evaluation, showingBefore } = useGraphEvaluation()
+  const lastFix = useLastFix()
+  const focus = useFocus(showingBefore)
   const pinned = usePlayground((s) => s.pinned)
-  const preview = usePlayground((s) => s.preview)
   const setPinned = usePlayground((s) => s.setPinned)
-  const caption = describeFocus(preview ?? pinned, evaluation)
+  const described = describeFocus(focus, evaluation)
+  const n = evaluation.paths.length
+  const caption =
+    described ??
+    (showingBefore
+      ? `Showing the agent before the fix: risk score ${formatScore(evaluation.score)}, ${n} attack ${n === 1 ? 'path' : 'paths'}.`
+      : null)
 
   return (
     <section aria-labelledby="graph-title" className="overflow-hidden rounded-xl border bg-card">
@@ -122,7 +162,10 @@ export function GraphView() {
         <h2 id="graph-title" className="font-display text-lg font-semibold">
           Capability graph
         </h2>
-        <Legend />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {lastFix && <BeforeAfterToggle />}
+          <Legend />
+        </div>
       </div>
       <p className="px-4 pt-1 text-sm text-muted-foreground">
         Select a tool or permission to see what it connects to. The list below has the same information as text.
