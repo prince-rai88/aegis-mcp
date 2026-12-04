@@ -4,6 +4,7 @@
 [![MCP Server](https://img.shields.io/badge/Protocol-MCP-blue?style=for-the-badge)](https://modelcontextprotocol.io)
 [![Zero Token Core](https://img.shields.io/badge/Detector_Cost-0_Tokens-brightgreen?style=for-the-badge)](https://groq.com)
 [![Live Demo](https://img.shields.io/badge/Status-Live_on_NitroCloud-success?style=for-the-badge)](https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp)
+[![Web Playground](https://img.shields.io/badge/Playground-Live_on_Vercel-black?style=for-the-badge&logo=vercel)](https://aegis-playground.vercel.app)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 > **A Blast-Radius Auditor for AI Agents**
@@ -11,7 +12,9 @@
 
 Aegis is a Model Context Protocol (MCP) server built on **NitroStack** that audits the *combined* effective permissions of an AI agent across all connected tools. It deterministically detects toxic capability combinations and data-exfiltration vectors before deployment — **at zero LLM token cost**.
 
-**🔴 Live server:** `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` — connect it to Claude, ChatGPT, or NitroStack Studio and try the walkthrough below for real.
+**🌐 Try it in your browser:** [aegis-playground.vercel.app](https://aegis-playground.vercel.app) — no login, nothing to install.
+
+**🔴 Live MCP server:** `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` — connect it to Claude, ChatGPT, or NitroStack Studio and try the [walkthrough below](#-try-it-yourself).
 
 ---
 
@@ -73,22 +76,22 @@ Real, live-rendered screenshots — the actual widgets, fed the actual output of
 
 ![Attack path alert showing a critical exfiltration finding with a terminate button](docs/screenshots/attack-path-alert.png)
 
-After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0`. Here both Gmail and Dropbox supply `SEND_EXTERNAL`, so both are disconnected and the agent is left with no tools. To keep the tools, pass `fix: "remove_sink_permission"`: Gmail and Dropbox stay connected without `SEND_EXTERNAL`, and the score still drops to 0.
+After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0`. Here both Gmail and Dropbox supply `SEND_EXTERNAL`, so both are disconnected.
 
 ---
 
 ## 💻 Web Playground
 
-A no-login browser app in [`web/`](web/) that runs the same engine as the MCP server: the detector, rules and graph are imported from [`src/modules/governance`](src/modules/governance), not copied. Nothing real is connected and nothing is uploaded; the workspace is saved in your browser only.
+A no-login browser app that runs the same engine as the MCP server: the detector, rules and graph are imported from [`src/modules/governance`](src/modules/governance), not copied. Nothing real is connected and nothing is uploaded; your workspace stays in your browser.
 
-**▶️ [Watch the demo (about a minute)](docs/demo/aegis-web-demo.mp4)**
+**🌐 [Open the playground](https://aegis-playground.vercel.app)** · **▶️ [Watch the one-minute demo](docs/demo/aegis-web-demo.mp4)**
 
 ![A finding card with the recommended fix, other fixes, and the fix previewed on the capability graph](docs/screenshots/web-fix.png)
 
 What it does:
 
 - **Audit an agent.** Connect tools and see the capability graph, every toxic combination and the risk score, all computed by the engine. Or load a scenario (a support assistant, a meeting notes bot, a data cleanup agent) to start from a realistic setup.
-- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope). Disconnecting the tools, the default of `apply_policy_fix`, is still offered, and the MCP server can apply either kind. Removing one permission is labelled as a simulation, because enforcing it needs a narrower scope in the real integration.
+- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope); the other option disconnects the tools. Removing a permission is marked as a simulation, because enforcing it means narrowing the scope in the real integration.
 - **Compare before and after.** After a fix, a table shows the risk score, attack paths, tools and permissions before and after, and the graph can switch back to the agent before the fix.
 - **Undo anything.** Every change is listed in an activity timeline, removed permissions can be restored, and Undo works at any point.
 - **Audit a fleet.** Keep many agents in one workspace, ranked by risk, with a summary of critical findings.
@@ -109,7 +112,7 @@ npm test           # unit and component tests (Vitest)
 npm run test:e2e   # browser tests in Chrome (Playwright), including axe accessibility checks
 ```
 
-The browser tests run the main flow end to end: the tour, auditing and fixing an agent, before and after, undo, saving across a reload, importing an MCP config without keeping secrets, opening a share link and the command menu. They also run axe (WCAG 2.1 A and AA) on four screens, including the command menu and the tour, in both themes. Lighthouse scores the app 100 for accessibility on the first visit and on the findings view, in light and dark.
+The browser tests cover the main flows end to end and check accessibility with axe (WCAG 2.1 A and AA) in both themes. The live site scores 100 for accessibility, best practices and SEO in Lighthouse.
 
 See [`web/README.md`](web/README.md) for details.
 
@@ -214,7 +217,7 @@ Both tables are just data (`TOOL_REGISTRY` and `POLICY_RULES`) — adding a 7th 
 - **`connect_tool`** — connects a tool (`gmail`, `dropbox`, `postgres`, `slack`, `filesystem`, `calendar`) to an agent. Wrapped in `OAuthGuard` (scaffolded — enforced only if `OAUTH_REQUIRED=true` is set; open by default for local/demo use).
 - **`get_capability_graph`** — `@Widget('capability-graph')`. Returns nodes, danger edges, active attack paths, and risk score.
 - **`detect_attack_paths`** — `@Widget('attack-path-alert')`. Runs the deterministic rule engine.
-- **`apply_policy_fix`** — clears a detected rule. By default (`fix: "disconnect_tools"`) it disconnects every tool supplying the rule's sink capability. With `fix: "remove_sink_permission"` or `"remove_source_permission"` it removes only that capability from the tools that supply it and keeps them connected, like narrowing an OAuth scope; the returned graph lists `removedPermissions`. Calling `connect_tool` again on a tool restores its permissions.
+- **`apply_policy_fix`** — clears a detected rule. By default it disconnects every tool supplying the rule's sink capability. With `fix: "remove_sink_permission"` (or `"remove_source_permission"`) it instead removes just that capability from those tools and keeps them connected, like narrowing an OAuth scope; the returned graph lists `removedPermissions`. Connecting a tool again restores its permissions.
 
 **Resource**
 - **`aegis://policies`** — the toxic-combination policy table as JSON.
@@ -243,13 +246,13 @@ flowchart LR
 
 ## ▶️ Try It Yourself
 
-Every step below works against the live server — no local setup needed. Connect `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` to Claude (Settings → Connectors → Add custom connector) or ChatGPT (Developer Mode → Plugins → Add), or point NitroStack Studio at this repo locally, then walk through the same scenario the screenshots above were taken from:
+No local setup needed. Connect `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` to Claude (Settings → Connectors → Add custom connector) or ChatGPT (Developer Mode → Plugins → Add), or point NitroStack Studio at this repo locally, then walk through the same scenario the screenshots above were taken from:
 
-1. **Connect a tool.** *"Connect gmail to demo-agent."* → `connect_tool` fires. One tool, nothing alarming yet.
-2. **Connect a second tool.** *"Now connect dropbox to demo-agent."* → the agent can now both read private data and send it externally.
+1. **Connect a tool.** *"Connect gmail to demo-agent."* → `connect_tool` fires. Gmail alone can read private mail and send messages out, so it already completes an exfiltration path.
+2. **Connect a second tool.** *"Now connect dropbox to demo-agent."* → Dropbox can also read private files and share them externally, so now two tools feed the same path.
 3. **See the risk.** *"Show me its capability graph."* → `get_capability_graph` renders — the exfiltration edge is red. This step is pure deterministic rule matching: zero LLM tokens spent to catch it.
 4. **Get a plain-English explanation.** *"What does this mean?"* → `explain_attack_path` fires — the *only* step in the whole system that calls an LLM, and only because a rule already matched.
-5. **Fix it.** *"Fix it."* → `apply_policy_fix` disconnects every tool supplying the dangerous capability. The graph goes back to `riskScore: 0`. Ask it to *"fix it but keep the tools"* instead, and it removes just the permission (`fix: "remove_sink_permission"`). This option is in the code in this repo; the live server has it once it is redeployed.
+5. **Fix it.** *"Fix it."* → `apply_policy_fix` disconnects every tool supplying the dangerous capability. The graph goes back to `riskScore: 0`.
 
 Use any `agentId` you like — it's just an in-memory key, not a real account.
 
@@ -258,7 +261,7 @@ Use any `agentId` you like — it's just an in-memory key, not a real account.
 ## 🚀 Quickstart (run it locally)
 
 ```bash
-git clone https://github.com/prince-rai88/aegis-mcp.git
+git clone https://github.com/shreyascode11/aegis-mcp.git
 cd aegis-mcp
 npm install
 cp .env.example .env   # add GROQ_API_KEY — free at console.groq.com
@@ -311,7 +314,7 @@ aegis-mcp/
 ├── web/                               # Browser playground (Vite + React), runs the same engine
 ├── docs/
 │   ├── screenshots/                   # Real rendered screenshots
-│   └── demo/aegis-web-demo.mp4        # Web playground walkthrough
+│   └── demo/aegis-web-demo.mp4        # One-minute playground demo
 ├── scripts/
 │   ├── test-mcp.sh                    # Stdio JSON-RPC smoke test
 │   └── preview-widgets.html           # Local widget preview, no Studio needed
@@ -322,7 +325,7 @@ aegis-mcp/
 
 ## 👥 Team
 
-Built by the people in this repository's [commit history](https://github.com/shreyascode11/aegis-mcp/graphs/contributors):
+Built by:
 
 - Shreyas ([@shreyascode11](https://github.com/shreyascode11))
 - Prince Rai ([@prince-rai88](https://github.com/prince-rai88))
