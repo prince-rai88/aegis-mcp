@@ -125,6 +125,12 @@ interface PlaygroundState extends Snapshot {
   /** A message for the user that is not tied to one panel, such as what happened to a share link. */
   notice: string | null
   dismissNotice: () => void
+  /** The guided tour's current step, or null when it is not showing. `auto` is true when it started by itself on a first visit. */
+  tour: { step: number; auto: boolean } | null
+  startTour: (auto?: boolean) => void
+  setTourStep: (step: number) => void
+  /** Close the tour and remember not to start it again on its own. */
+  endTour: () => void
   /** Replace the open agent's tools with a ready-made scenario. */
   loadScenario: (scenarioId: string) => void
   undo: () => void
@@ -153,7 +159,7 @@ interface PlaygroundState extends Snapshot {
 
 type Data = Pick<
   PlaygroundState,
-  'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview' | 'graphShows' | 'activity' | 'notice'
+  'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview' | 'graphShows' | 'activity' | 'notice' | 'tour'
 >
 
 const initialData = (): Data => ({
@@ -167,7 +173,10 @@ const initialData = (): Data => ({
   graphShows: 'after',
   activity: [],
   notice: null,
+  tour: null,
 })
+
+export const TOUR_DONE_KEY = 'aegis-tour-done'
 
 let activityId = 0
 
@@ -290,6 +299,28 @@ export const usePlayground = create<PlaygroundState>()(
         },
 
         dismissNotice: () => set({ notice: null }),
+
+        startTour: (auto = false) => {
+          const state = get()
+          // The tour walks through the agent view, so it needs an agent to show.
+          const agent = selectActiveAgent(state) ?? state.workspace.agents[0]
+          if (!agent) return
+          set({ tour: { step: 0, auto }, view: 'agent', activeAgentId: agent.id, pinned: null, preview: null })
+        },
+
+        setTourStep: (step) => {
+          const tour = get().tour
+          if (tour) set({ tour: { step, auto: false } })
+        },
+
+        endTour: () => {
+          try {
+            localStorage.setItem(TOUR_DONE_KEY, '1')
+          } catch {
+            // Without storage the tour may show again next visit; nothing else breaks.
+          }
+          set({ tour: null })
+        },
 
         loadScenario: (scenarioId) => {
           const scenario = SCENARIOS.find((s) => s.id === scenarioId)

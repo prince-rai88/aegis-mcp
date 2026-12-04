@@ -132,7 +132,7 @@ export function ToolLibrary() {
   const [editing, setEditing] = useState<string | null>(null)
   const custom = catalog.tools.filter((t) => !t.builtIn)
   return (
-    <section aria-labelledby="tools-title">
+    <section aria-labelledby="tools-title" data-tour="tools">
       <h2 id="tools-title" className="font-display text-lg font-semibold">
         Tools
       </h2>

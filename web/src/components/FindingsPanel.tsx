@@ -275,7 +275,7 @@ export function FindingsPanel() {
   const hasTools = evaluation.tools.length > 0
 
   return (
-    <section aria-labelledby="findings-title" className="grid content-start gap-3">
+    <section aria-labelledby="findings-title" data-tour="findings" className="grid content-start gap-3">
       <h2 id="findings-title" ref={headingRef} tabIndex={-1} className="font-display text-lg font-semibold">
         Findings
       </h2>

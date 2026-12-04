@@ -204,3 +204,10 @@
     }
   }
 }
+
+/* The area the guided tour is pointing at. */
+.aegis-tour-target {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 14px;
+}

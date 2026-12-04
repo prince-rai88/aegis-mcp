@@ -157,7 +157,7 @@ export function GraphView() {
       : null)
 
   return (
-    <section aria-labelledby="graph-title" className="overflow-hidden rounded-xl border bg-card">
+    <section aria-labelledby="graph-title" data-tour="graph" className="overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
         <h2 id="graph-title" className="font-display text-lg font-semibold">
           Capability graph

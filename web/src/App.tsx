@@ -2,6 +2,9 @@ import { useEffect } from 'react'
 import { readShareHash } from '@/share/link'
 import { LayoutList, Moon, ShieldHalf, Sun, Undo2, X } from 'lucide-react'
 import { ActivityTimeline } from '@/components/ActivityTimeline'
+import { CommandMenu } from '@/components/CommandMenu'
+import { Tour } from '@/components/Tour'
+import { shouldAutoStartTour } from '@/state/tour'
 import { AgentHeader } from '@/components/AgentHeader'
 import { FindingsPanel } from '@/components/FindingsPanel'
 import { FleetView } from '@/components/FleetView'
@@ -89,6 +92,12 @@ export default function App() {
   const showingFleet = view === 'fleet' || !agent
   useShareLink()
 
+  // First visit: start the tour by itself.
+  const startTour = usePlayground((s) => s.startTour)
+  useEffect(() => {
+    if (shouldAutoStartTour()) startTour(true)
+  }, [startTour])
+
   // Ctrl+Z / Cmd+Z undoes the last change, except while typing in a field.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -109,7 +118,13 @@ export default function App() {
           <span className="font-display text-lg font-semibold tracking-tight">Aegis</span>
           <span className="hidden text-sm text-muted-foreground md:inline">Agent permission auditor</span>
           <nav aria-label="Main" className="ml-auto">
-            <Button variant="ghost" size="sm" onClick={showFleet} aria-current={showingFleet ? 'page' : undefined}>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-tour="fleet"
+              onClick={showFleet}
+              aria-current={showingFleet ? 'page' : undefined}
+            >
               <LayoutList aria-hidden="true" />
               All agents
             </Button>
@@ -124,6 +139,7 @@ export default function App() {
             <Undo2 aria-hidden="true" />
             Undo
           </Button>
+          <CommandMenu />
           <ThemeToggle />
         </div>
       </header>
@@ -132,6 +148,7 @@ export default function App() {
         <Notice />
         {showingFleet ? <FleetView /> : <AgentView agent={agent} />}
       </main>
+      <Tour />
     </div>
   )
 }
