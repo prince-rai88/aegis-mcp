@@ -19,6 +19,7 @@ Aegis is a Model Context Protocol (MCP) server built on **NitroStack** that audi
 
 - [The Problem](#-the-problem)
 - [See It Work](#-see-it-work)
+- [Web Playground](#-web-playground)
 - [System Architecture](#-system-architecture)
 - [Detection & Remediation Lifecycle](#-detection--remediation-lifecycle)
 - [Tool & Capability Registry](#-tool--capability-registry)
@@ -72,6 +73,36 @@ Real, live-rendered screenshots — the actual widgets, fed the actual output of
 ![Attack path alert showing a critical exfiltration finding with a terminate button](docs/screenshots/attack-path-alert.png)
 
 After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0`. Here both Gmail and Dropbox supply `SEND_EXTERNAL`, so both are disconnected and the agent is left with no tools.
+
+---
+
+## 💻 Web Playground
+
+A no-login browser app in [`web/`](web/) that runs the same engine as the MCP server: the detector, rules and graph are imported from [`src/modules/governance`](src/modules/governance), not copied. Nothing real is connected and nothing is uploaded; the workspace is saved in your browser only.
+
+**▶️ [Watch the 65-second demo](docs/demo/aegis-web-demo.mp4)**
+
+![A finding card with the recommended fix, other fixes, and the fix previewed on the capability graph](docs/screenshots/web-fix.png)
+
+What it does:
+
+- **Audit an agent.** Connect tools and see the capability graph, every toxic combination and the risk score, all computed by the engine.
+- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope). Disconnecting the tools, which is what `apply_policy_fix` does, is still offered. Removed permissions can be restored, and every change can be undone.
+- **Audit a fleet.** Keep many agents in one workspace, ranked by risk, with a summary of critical findings.
+- **Describe your own tools.** Add an internal tool (a CRM, an HR database, a webhook) by choosing the permissions it grants. The engine checks it as you edit.
+- **Import an MCP config.** Paste or upload `claude_desktop_config.json`, `.mcp.json` or VS Code `mcp.json`. Only server names, package names and URL hostnames are kept. Values under `env` and `headers` are never read, and command arguments that could hold a password or path are skipped. A built-in tool is suggested only when the name clearly matches, and you review every server first.
+- **Share an inventory.** Export the workspace as a versioned JSON file (names and permissions only) that a teammate can import.
+
+![The fleet view listing agents by risk, with a share panel](docs/screenshots/web-fleet.png)
+
+```bash
+cd web
+npm install
+npm run dev     # http://localhost:5173
+npm test        # Vitest
+```
+
+See [`web/README.md`](web/README.md) for details.
 
 ---
 
@@ -257,6 +288,8 @@ aegis-mcp/
 │   ├── modules/governance/            # Security governance engine
 │   │   ├── capability.ts              # Capability model + TOOL_REGISTRY
 │   │   ├── detector.ts                # 0-token deterministic detector
+│   │   ├── graph.ts                   # Capability graph builder
+│   │   ├── remediation.ts             # Which tools a fix disconnects
 │   │   ├── policies.ts                # Toxic-combination policy rules
 │   │   ├── oauth.guard.ts             # Scaffolded OAuth guard
 │   │   ├── governance.tools.ts        # The 4 MCP tools
@@ -266,7 +299,10 @@ aegis-mcp/
 │   └── widgets/app/
 │       ├── capability-graph/          # Capability graph widget
 │       └── attack-path-alert/         # Attack path alert widget
-├── docs/screenshots/                  # Real rendered widget screenshots
+├── web/                               # Browser playground (Vite + React), runs the same engine
+├── docs/
+│   ├── screenshots/                   # Real rendered screenshots
+│   └── demo/aegis-web-demo.mp4        # Web playground walkthrough
 ├── scripts/
 │   ├── test-mcp.sh                    # Stdio JSON-RPC smoke test
 │   └── preview-widgets.html           # Local widget preview, no Studio needed
