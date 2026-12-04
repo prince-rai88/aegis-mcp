@@ -4,7 +4,7 @@
  * engine adds later still renders, using its ID as the title and the engine's
  * own message.
  */
-import { CAP_LABELS, type FixOption, type Severity } from './adapter'
+import { CAP_LABELS, type Capability, type FixOption, type Severity } from './adapter'
 
 interface RuleCopy {
   title: string
@@ -98,4 +98,15 @@ export function fixResult(option: FixOption, scoreBefore: number): string {
     (remaining > 0 ? `, ${remaining} other ${remaining === 1 ? 'finding remains' : 'findings remain'}` : '') +
     '.'
   )
+}
+
+/** What each permission means, in plain words, for the custom tool editor. */
+export const CAP_DESCRIPTIONS: Record<Capability, string> = {
+  READ_PRIVATE_DATA: 'Reads data that is not public, such as email, files or customer records.',
+  READ_PUBLIC_DATA: 'Reads information anyone can see, such as public web pages.',
+  WRITE_DATA: 'Creates or changes data inside your own systems.',
+  WRITE_PUBLIC: 'Posts where many people can see it, such as a shared channel.',
+  SEND_EXTERNAL: 'Sends data outside the company, such as an email or an upload.',
+  DELETE_DATA: 'Deletes records or files.',
+  EXECUTE: 'Runs commands, scripts or code.',
 }
