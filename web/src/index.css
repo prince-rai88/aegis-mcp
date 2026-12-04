@@ -211,3 +211,11 @@
   outline-offset: 4px;
   border-radius: 14px;
 }
+
+/* React Flow's credit link stays, but with a 24px-high target (WCAG 2.5.8). */
+.aegis-flow .react-flow__attribution a {
+  display: inline-block;
+  min-height: 24px;
+  padding: 5px 4px;
+  line-height: 14px;
+}

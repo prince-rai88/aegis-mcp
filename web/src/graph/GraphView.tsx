@@ -88,6 +88,7 @@ function Canvas() {
       maxZoom={1.5}
       fitView
       fitViewOptions={FIT}
+      attributionPosition="bottom-left"
       aria-label="Capability graph"
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1.25} />
