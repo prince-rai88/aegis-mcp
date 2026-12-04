@@ -22,6 +22,8 @@ import {
   type Revoked,
   type ToolDef,
 } from '@/engine/adapter'
+import { fixGerund, ruleTitle } from '@/engine/copy'
+import { SCENARIOS } from './scenarios'
 import {
   DEFAULT_AGENT_ID,
   cleanName,
@@ -71,10 +73,31 @@ export interface ImportedTool {
   capabilities: Capability[]
 }
 
+/** A change to one agent, in words: "Connected Gmail". */
+interface Note {
+  agentId: string
+  text: string
+}
+
 interface Snapshot {
   workspace: Workspace
   lastFix: LastFix | null
+  /** The change that was made after this snapshot, so Undo can say what it undid. */
+  note?: Note
 }
+
+/** One line in an agent's activity timeline. Kept for this session only. */
+export interface ActivityEntry {
+  id: number
+  agentId: string
+  text: string
+  /** The engine's risk score and attack path count after the change. */
+  score: number
+  paths: number
+  at: number
+}
+
+const MAX_ACTIVITY = 200
 
 interface PlaygroundState extends Snapshot {
   activeAgentId: string
@@ -86,6 +109,7 @@ interface PlaygroundState extends Snapshot {
   preview: GraphFocus | null
   /** After a fix, whether the graph shows the agent as it is now or as it was before the fix. */
   graphShows: 'after' | 'before'
+  activity: ActivityEntry[]
 
   connect: (toolId: string) => void
   disconnect: (toolId: string) => void
@@ -96,6 +120,8 @@ interface PlaygroundState extends Snapshot {
   applyFix: (ruleId: string, optionId?: string) => FixOption | null
   /** Give a connected tool back the permissions removed from it. */
   restorePermissions: (toolId: string) => void
+  /** Replace the open agent's tools with a ready-made scenario. */
+  loadScenario: (scenarioId: string) => void
   undo: () => void
   reset: () => void
 
@@ -122,7 +148,7 @@ interface PlaygroundState extends Snapshot {
 
 type Data = Pick<
   PlaygroundState,
-  'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview' | 'graphShows'
+  'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview' | 'graphShows' | 'activity'
 >
 
 const initialData = (): Data => ({
@@ -134,7 +160,10 @@ const initialData = (): Data => ({
   pinned: null,
   preview: null,
   graphShows: 'after',
+  activity: [],
 })
+
+let activityId = 0
 
 const builtInIds = new Set(Object.keys(makeCatalog().registry))
 
@@ -169,20 +198,40 @@ export const usePlayground = create<PlaygroundState>()(
   persist(
     (set, get) => {
       /** Record an undo step and apply a new workspace. Graph emphasis is cleared: it may point at things that are gone. */
-      const commit = (workspace: Workspace, lastFix: LastFix | null = null, extra: Partial<Data> = {}) => {
+      /** Add a timeline line for an agent, with the engine's verdict after the change. */
+      const log = (note: Note | undefined) => {
+        if (!note) return
+        const { workspace, activity } = get()
+        const agent = workspace.agents.find((a) => a.id === note.agentId)
+        if (!agent) return
+        const evaluation = evaluateAgent(agent, catalogFor(workspace.customTools))
+        const entry: ActivityEntry = {
+          id: ++activityId,
+          agentId: agent.id,
+          text: note.text,
+          score: evaluation.score,
+          paths: evaluation.paths.length,
+          at: Date.now(),
+        }
+        set({ activity: [...activity, entry].slice(-MAX_ACTIVITY) })
+      }
+
+      /** Record an undo step and apply a new workspace. Graph emphasis is cleared: it may point at things that are gone. */
+      const commit = (workspace: Workspace, lastFix: LastFix | null = null, extra: Partial<Data> = {}, note?: Note) => {
         const { workspace: before, lastFix: lastBefore, past } = get()
         set({
           workspace,
           lastFix,
-          past: [...past, { workspace: before, lastFix: lastBefore }],
+          past: [...past, { workspace: before, lastFix: lastBefore, note }],
           pinned: null,
           preview: null,
           graphShows: 'after',
           ...extra,
         })
+        log(note)
       }
 
-      const updateActiveTools = (update: (tools: string[], catalog: Catalog) => string[] | null) => {
+      const updateActiveTools = (update: (tools: string[], catalog: Catalog) => string[] | null, text: string) => {
         const state = get()
         const agent = selectActiveAgent(state)
         if (!agent) return
@@ -190,22 +239,46 @@ export const usePlayground = create<PlaygroundState>()(
         const tools = update(agent.tools, catalog)
         if (!tools) return
         const ordered = catalog.tools.map((t) => t.id).filter((id) => tools.includes(id))
-        commit({
-          ...state.workspace,
-          agents: state.workspace.agents.map((a) => (a.id === agent.id ? withTools(a, ordered) : a)),
-        })
+        commit(
+          { ...state.workspace, agents: state.workspace.agents.map((a) => (a.id === agent.id ? withTools(a, ordered) : a)) },
+          null,
+          {},
+          { agentId: agent.id, text },
+        )
       }
+
+      const toolName = (toolId: string) => selectCatalog(get()).names[toolId] ?? toolId
 
       return {
         ...initialData(),
 
         connect: (toolId) =>
-          updateActiveTools((tools, catalog) =>
-            !Object.hasOwn(catalog.registry, toolId) || tools.includes(toolId) ? null : [...tools, toolId],
+          updateActiveTools(
+            (tools, catalog) =>
+              !Object.hasOwn(catalog.registry, toolId) || tools.includes(toolId) ? null : [...tools, toolId],
+            `Connected ${toolName(toolId)}`,
           ),
 
         disconnect: (toolId) =>
-          updateActiveTools((tools) => (tools.includes(toolId) ? tools.filter((t) => t !== toolId) : null)),
+          updateActiveTools(
+            (tools) => (tools.includes(toolId) ? tools.filter((t) => t !== toolId) : null),
+            `Disconnected ${toolName(toolId)}`,
+          ),
+
+        loadScenario: (scenarioId) => {
+          const scenario = SCENARIOS.find((s) => s.id === scenarioId)
+          const state = get()
+          const agent = selectActiveAgent(state)
+          if (!scenario || !agent) return
+          const catalog = selectCatalog(state)
+          const tools = catalog.tools.map((t) => t.id).filter((id) => scenario.tools.includes(id))
+          commit(
+            { ...state.workspace, agents: state.workspace.agents.map((a) => (a.id === agent.id ? withTools(a, tools, {}) : a)) },
+            null,
+            {},
+            { agentId: agent.id, text: `Loaded the ${scenario.name} scenario` },
+          )
+        },
 
         applyFix: (ruleId, optionId) => {
           const state = get()
@@ -232,6 +305,8 @@ export const usePlayground = create<PlaygroundState>()(
               pathsBefore: before.paths.length,
               before: { tools: before.tools, revoked: before.revoked },
             },
+            {},
+            { agentId: agent.id, text: `Fixed ${ruleTitle(ruleId)} by ${fixGerund(option, before.names)}` },
           )
           return option
         },
@@ -241,10 +316,15 @@ export const usePlayground = create<PlaygroundState>()(
           const agent = selectActiveAgent(state)
           if (!agent?.revoked?.[toolId]) return
           const { [toolId]: _restored, ...revoked } = agent.revoked
-          commit({
-            ...state.workspace,
-            agents: state.workspace.agents.map((a) => (a.id === agent.id ? withTools(a, a.tools, revoked) : a)),
-          })
+          commit(
+            {
+              ...state.workspace,
+              agents: state.workspace.agents.map((a) => (a.id === agent.id ? withTools(a, a.tools, revoked) : a)),
+            },
+            null,
+            {},
+            { agentId: agent.id, text: `Restored the permissions removed from ${toolName(toolId)}` },
+          )
         },
 
         undo: () => {
@@ -252,14 +332,16 @@ export const usePlayground = create<PlaygroundState>()(
           const previous = past[past.length - 1]
           if (!previous) return
           const agentStillThere = previous.workspace.agents.some((a) => a.id === activeAgentId)
+          const { note, ...snapshot } = previous
           set({
-            ...previous,
+            ...snapshot,
             past: past.slice(0, -1),
             pinned: null,
             preview: null,
             graphShows: 'after',
             ...(agentStillThere ? {} : { view: 'fleet' as const }),
           })
+          if (note) log({ agentId: note.agentId, text: `Undid: ${note.text}` })
         },
 
         reset: () => set(initialData()),
@@ -278,7 +360,12 @@ export const usePlayground = create<PlaygroundState>()(
           const catalog = selectCatalog(state)
           const id = newId('agent')
           const known = catalog.tools.map((t) => t.id).filter((t) => tools.includes(t))
-          commit({ ...state.workspace, agents: [...state.workspace.agents, { id, name: clean, tools: known }] })
+          commit(
+            { ...state.workspace, agents: [...state.workspace.agents, { id, name: clean, tools: known }] },
+            null,
+            {},
+            { agentId: id, text: `Created ${clean}` },
+          )
           return id
         },
 
@@ -286,10 +373,12 @@ export const usePlayground = create<PlaygroundState>()(
           const clean = cleanName(name)
           const state = get()
           if (!clean || !state.workspace.agents.some((a) => a.id === agentId)) return
-          commit({
-            ...state.workspace,
-            agents: state.workspace.agents.map((a) => (a.id === agentId ? { ...a, name: clean } : a)),
-          })
+          commit(
+            { ...state.workspace, agents: state.workspace.agents.map((a) => (a.id === agentId ? { ...a, name: clean } : a)) },
+            null,
+            {},
+            { agentId, text: `Renamed to ${clean}` },
+          )
         },
 
         deleteAgent: (agentId) => {
@@ -336,6 +425,7 @@ export const usePlayground = create<PlaygroundState>()(
             { customTools: all, agents: [...state.workspace.agents, { id: agentId, name: clean, tools: ordered }] },
             null,
             { activeAgentId: agentId, view: 'agent' },
+            { agentId, text: `Created ${clean} from an MCP config` },
           )
           return agentId
         },

@@ -76,6 +76,14 @@ export function fixAction(option: Pick<FixOption, 'kind' | 'capability' | 'tools
   return option.kind === 'revoke' ? `Remove ${CAP_LABELS[option.capability]} from ${tools}` : `Disconnect ${tools}`
 }
 
+/** The fix as it was done: "removing Send External from Gmail", "disconnecting Gmail and Dropbox". */
+export function fixGerund(option: Pick<FixOption, 'kind' | 'capability' | 'tools'>, names: Record<string, string>): string {
+  const action = fixAction(option, names)
+  return option.kind === 'revoke'
+    ? `removing${action.slice('Remove'.length)}`
+    : `disconnecting${action.slice('Disconnect'.length)}`
+}
+
 /** What else the fix means for the agent, in a sentence or two. */
 export function fixConsequence(option: FixOption, names: Record<string, string>): string {
   const name = nameIn(names)

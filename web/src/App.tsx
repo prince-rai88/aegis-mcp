@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { LayoutList, Moon, ShieldHalf, Sun, Undo2 } from 'lucide-react'
+import { ActivityTimeline } from '@/components/ActivityTimeline'
 import { AgentHeader } from '@/components/AgentHeader'
 import { FindingsPanel } from '@/components/FindingsPanel'
 import { FleetView } from '@/components/FleetView'
@@ -40,6 +41,7 @@ function AgentView({ agent }: { agent: Agent }) {
         <div className="grid gap-6 [grid-area:graph]">
           <GraphView />
           <PermissionList />
+          <ActivityTimeline />
         </div>
         <div className="[grid-area:findings]">
           <FindingsPanel />

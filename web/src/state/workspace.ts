@@ -4,6 +4,7 @@
  * storage, an imported file), so a bad or hostile file cannot put unknown
  * capabilities or tool IDs into the engine.
  */
+import { SCENARIOS } from './scenarios'
 import { ALL_CAPABILITIES, BUILT_IN_TOOLS, type Capability, type Revoked, type ToolDef } from '@/engine/adapter'
 
 export interface Agent {
@@ -146,12 +147,11 @@ export function exportWorkspace(workspace: Workspace) {
 
 /** Example agents, clearly labelled, so a first-time visitor sees a fleet. */
 export function exampleAgents(): Agent[] {
-  return [
-    { id: newId('agent'), name: 'Support assistant (example)', tools: ['gmail', 'dropbox'] },
-    { id: newId('agent'), name: 'Meeting notes bot (example)', tools: ['calendar', 'slack'] },
-    { id: newId('agent'), name: 'Data cleanup agent (example)', tools: ['postgres', 'filesystem'] },
-    { id: newId('agent'), name: 'Scheduling helper (example)', tools: ['calendar'] },
-  ]
+  return SCENARIOS.filter((s) => s.id !== 'everything').map((s) => ({
+    id: newId('agent'),
+    name: `${s.name} (example)`,
+    tools: [...s.tools],
+  }))
 }
 
 export type WorkspaceFileResult = { ok: true; workspace: Workspace; warnings: string[] } | { ok: false; error: string }

@@ -2,8 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type RefO
 import { Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { listRules, planFixes, type AttackPath, type Evaluation, type FixOption } from '@/engine/adapter'
-import { fixAction, fixConsequence, fixResult, formatScore, joinNames, ruleExample, ruleTitle } from '@/engine/copy'
+import { fixAction, fixConsequence, fixGerund, fixResult, formatScore, joinNames, ruleExample, ruleTitle } from '@/engine/copy'
 import { useBeforeFixEvaluation, useEvaluation, useLastFix, usePlayground, type LastFix } from '@/state/playground'
+import { ScenarioButtons } from './ScenarioPicker'
 import { ClearBadge, SeverityBadge } from './severity'
 
 /** Removing one permission is not something the MCP server can enforce today, so it is labelled as a simulation. */
@@ -225,12 +226,6 @@ function FindingCard({ path, evaluation }: { path: AttackPath; evaluation: Evalu
   )
 }
 
-/** "removing Send External from Gmail", "disconnecting Gmail and Dropbox". */
-function fixGerund(fix: LastFix, names: Record<string, string>) {
-  const action = fixAction(fix, names)
-  return fix.kind === 'revoke' ? `removing${action.slice('Remove'.length)}` : `disconnecting${action.slice('Disconnect'.length)}`
-}
-
 function FixNotice({
   fix,
   evaluation,
@@ -288,9 +283,10 @@ export function FindingsPanel() {
       {lastFix && <FixNotice fix={lastFix} evaluation={evaluation} headingRef={headingRef} />}
 
       {!hasTools && !lastFix && (
-        <p className="rounded-xl border border-dashed border-border-strong p-4 text-sm text-muted-foreground">
-          Add a tool from the library to see which permission combinations Aegis flags.
-        </p>
+        <div className="rounded-xl border border-dashed border-border-strong p-4 text-sm text-muted-foreground">
+          <p>Add a tool from the library to see which permission combinations Aegis flags, or start from a scenario.</p>
+          <ScenarioButtons />
+        </div>
       )}
 
       {hasTools && evaluation.paths.length === 0 && (
