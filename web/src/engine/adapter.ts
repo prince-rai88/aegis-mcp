@@ -7,9 +7,9 @@
  * evaluate() therefore builds a scratch agent, asks the engine, and clears the
  * scratch agent again before returning.
  *
- * Only capability.ts, policies.ts and detector.ts may be imported here. The
- * other governance files pull in NitroStack, Groq and Node built-ins
- * (enforced by imports.test.ts).
+ * Only capability.ts, policies.ts, detector.ts, graph.ts and remediation.ts may
+ * be imported here. The other governance files pull in NitroStack, Groq and
+ * Node built-ins (enforced by imports.test.ts).
  */
 import {
   TOOL_REGISTRY,

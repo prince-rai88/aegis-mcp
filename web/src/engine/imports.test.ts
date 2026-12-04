@@ -9,7 +9,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const ALLOWED_ENGINE_FILES = ['capability', 'policies', 'detector']
+const ALLOWED_ENGINE_FILES = ['capability', 'policies', 'detector', 'graph', 'remediation']
 const webSrc = fileURLToPath(new URL('..', import.meta.url))
 const engineDir = fileURLToPath(new URL('../../../src/modules/governance', import.meta.url))
 

@@ -11,6 +11,6 @@ npm run build   # type-check and production build
 npm run lint    # oxlint
 ```
 
-Only `capability.ts`, `policies.ts` and `detector.ts` may be imported from the engine. The other governance files depend on NitroStack, Groq and Node, and `src/engine/imports.test.ts` fails if any of them reach the browser bundle.
+Only `capability.ts`, `policies.ts`, `detector.ts`, `graph.ts` and `remediation.ts` may be imported from the engine. The other governance files depend on NitroStack, Groq and Node, and `src/engine/imports.test.ts` fails if any of them reach the browser bundle.
 
 Colour tokens live in [`src/styles/tokens.css`](src/styles/tokens.css). `src/styles/contrast.test.ts` checks them against WCAG contrast minimums in both themes.
