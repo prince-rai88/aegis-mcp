@@ -4,11 +4,15 @@ import {
     connectTool,
     disconnectTool,
     getAgentTools,
+    getAgentRegistry,
     getEffectiveCapabilities,
+    removePermission,
     TOOL_REGISTRY,
     type Capability,
 } from './capability.js';
 import { detectAttackPaths, computeRiskScore } from './detector.js';
+import { buildCapabilityGraph } from './graph.js';
+import { permissionsToRemove, toolsSupplyingSink } from './remediation.js';
 
 const ConnectToolSchema = z.object({
     agentId: z.string().describe('ID of the agent to connect the tool to'),
@@ -22,54 +26,23 @@ const AgentIdSchema = z.object({
 const ApplyPolicyFixSchema = z.object({
     agentId: z.string().describe('ID of the agent to fix'),
     ruleId: z.string().describe("ID of the detected policy rule to remediate (e.g. 'exfiltration')"),
+    fix: z
+        .enum(['disconnect_tools', 'remove_sink_permission', 'remove_source_permission'])
+        .optional()
+        .describe(
+            "How to remediate. 'disconnect_tools' (the default) disconnects every tool that supplies the rule's " +
+                "sink capability. 'remove_sink_permission' and 'remove_source_permission' instead remove only that " +
+                'one capability from every tool that supplies it, and keep the tools connected.',
+        ),
 });
-
-const CAP_LABELS: Record<Capability, string> = {
-    READ_PRIVATE_DATA: 'Read Private Data',
-    READ_PUBLIC_DATA: 'Read Public Data',
-    WRITE_DATA: 'Write Data',
-    WRITE_PUBLIC: 'Write Public',
-    SEND_EXTERNAL: 'Send External',
-    DELETE_DATA: 'Delete Data',
-    EXECUTE: 'Execute',
-};
-
-function toolLabel(toolId: string): string {
-    return toolId.charAt(0).toUpperCase() + toolId.slice(1);
-}
-
-function buildCapabilityGraph(agentId: string) {
-    const tools = getAgentTools(agentId);
-    const effectiveCaps = getEffectiveCapabilities(agentId);
-    const attackPaths = detectAttackPaths(agentId);
-    const riskScore = computeRiskScore(attackPaths);
-
-    const nodes = [
-        { id: 'agent', type: 'agent' as const, label: agentId },
-        ...tools.map((toolId) => ({ id: `tool:${toolId}`, type: 'tool' as const, label: toolLabel(toolId) })),
-        ...effectiveCaps.map((cap) => ({ id: `cap:${cap}`, type: 'capability' as const, label: CAP_LABELS[cap] })),
-    ];
-
-    const edges: { id: string; source: string; target: string; danger: boolean }[] = [];
-    let edgeIndex = 0;
-    for (const toolId of tools) {
-        for (const cap of TOOL_REGISTRY[toolId] ?? []) {
-            const danger = attackPaths.some(
-                (path) => (path.source === cap || path.sink === cap) && path.viaTools.includes(toolId)
-            );
-            edges.push({ id: `e${++edgeIndex}`, source: `tool:${toolId}`, target: `cap:${cap}`, danger });
-        }
-    }
-
-    return { agentId, nodes, edges, attackPaths, riskScore };
-}
 
 export class GovernanceTools {
     @Tool({
         name: 'connect_tool',
         description:
             "Connect a third-party tool (gmail, dropbox, postgres, slack, filesystem, calendar) to an agent, " +
-            "granting it that tool's capabilities. Returns the agent's updated effective capability set.",
+            "granting it that tool's capabilities. Connecting a tool again restores any capability " +
+            "apply_policy_fix removed from it. Returns the agent's updated effective capability set.",
         inputSchema: ConnectToolSchema,
         examples: {
             request: { agentId: 'support-agent', toolId: 'dropbox' },
@@ -187,8 +160,11 @@ export class GovernanceTools {
     @Tool({
         name: 'apply_policy_fix',
         description:
-            "Remediate a detected attack path by disconnecting the tool that supplies its riskier (sink) " +
-            "capability from the agent, then return the refreshed capability graph.",
+            "Remediate a detected attack path, then return the refreshed capability graph. By default it " +
+            "disconnects every tool that supplies the path's riskier (sink) capability. With fix set to " +
+            "'remove_sink_permission' or 'remove_source_permission' it removes just that capability from the " +
+            "tools that supply it and keeps them connected, like narrowing a token's scope; the graph then lists " +
+            "removedPermissions. Either way the rule stops firing.",
         inputSchema: ApplyPolicyFixSchema,
         examples: {
             request: { agentId: 'support-agent', ruleId: 'exfiltration' },
@@ -209,13 +185,30 @@ export class GovernanceTools {
                 return { error: `No active attack path found for rule '${args.ruleId}' on agent '${args.agentId}'` };
             }
 
-            // Disconnect every currently-connected tool that supplies the riskier
-            // (sink) capability. A single-tool removal isn't guaranteed to clear the
-            // rule when more than one connected tool independently supplies the sink
-            // (e.g. both gmail and dropbox grant SEND_EXTERNAL) — removing all of
-            // them for this sink is what actually guarantees the rule stops firing.
-            const removedTools = getAgentTools(args.agentId).filter((toolId) =>
-                TOOL_REGISTRY[toolId]?.includes(target.sink as Capability)
+            const fix = args.fix ?? 'disconnect_tools';
+            if (fix !== 'disconnect_tools') {
+                // Remove one capability from every tool that supplies it; the
+                // tools stay connected. See permissionsToRemove.
+                const capability = (fix === 'remove_sink_permission' ? target.sink : target.source) as Capability;
+                const removed = permissionsToRemove(
+                    getAgentTools(args.agentId),
+                    capability,
+                    getAgentRegistry(args.agentId),
+                );
+                for (const { toolId } of removed) {
+                    removePermission(args.agentId, toolId, capability);
+                }
+                const graph = buildCapabilityGraph(args.agentId);
+                ctx.logger.info('Applied policy fix', { agentId: args.agentId, ruleId: args.ruleId, fix, removed });
+                return graph;
+            }
+
+            // Disconnect every connected tool that supplies the riskier (sink)
+            // capability; see toolsSupplyingSink for why it must be all of them.
+            const removedTools = toolsSupplyingSink(
+                getAgentTools(args.agentId),
+                target.sink as Capability,
+                getAgentRegistry(args.agentId),
             );
             for (const toolId of removedTools) {
                 disconnectTool(args.agentId, toolId);

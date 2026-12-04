@@ -28,6 +28,17 @@ echo "----------------------------------------------------------------------"
   echo '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_capability_graph","arguments":{"agentId":"support-agent"}}}'
   sleep 0.3
   echo '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"apply_policy_fix","arguments":{"agentId":"support-agent","ruleId":"exfiltration"}}}'
+  sleep 0.3
+  # The other fix: remove one permission and keep the tools connected.
+  echo '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"connect_tool","arguments":{"agentId":"scoped-agent","toolId":"gmail"}}}'
+  sleep 0.3
+  echo '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"connect_tool","arguments":{"agentId":"scoped-agent","toolId":"dropbox"}}}'
+  sleep 0.3
+  echo '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"apply_policy_fix","arguments":{"agentId":"scoped-agent","ruleId":"exfiltration","fix":"remove_sink_permission"}}}'
+  sleep 0.3
+  echo '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"connect_tool","arguments":{"agentId":"scoped-agent","toolId":"gmail"}}}'
+  sleep 0.3
+  echo '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"detect_attack_paths","arguments":{"agentId":"scoped-agent"}}}'
   sleep 0.5
 ) | WIDGETS_DEV_MODE=true WIDGETS_DEV_PORT=3001 node dist/index.js &
 SERVER_PID=$!
@@ -35,4 +46,6 @@ sleep 5
 kill "$SERVER_PID" 2>/dev/null || true
 
 echo "----------------------------------------------------------------------"
-echo "Done. Look at id:5 (exfiltration path), id:7 (riskScore should be 0)."
+echo "Done. Look at id:5 (exfiltration path), id:7 (riskScore should be 0),"
+echo "id:10 (riskScore 0 with both tools still connected and removedPermissions listed),"
+echo "id:11 (connecting Gmail again restores Send External) and id:12 (exfiltration is back)."

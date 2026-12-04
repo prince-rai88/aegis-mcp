@@ -4,6 +4,7 @@
 [![MCP Server](https://img.shields.io/badge/Protocol-MCP-blue?style=for-the-badge)](https://modelcontextprotocol.io)
 [![Zero Token Core](https://img.shields.io/badge/Detector_Cost-0_Tokens-brightgreen?style=for-the-badge)](https://groq.com)
 [![Live Demo](https://img.shields.io/badge/Status-Live_on_NitroCloud-success?style=for-the-badge)](https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp)
+[![Web Playground](https://img.shields.io/badge/Playground-Live_on_Vercel-black?style=for-the-badge&logo=vercel)](https://aegis-playground.vercel.app)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 > **A Blast-Radius Auditor for AI Agents**
@@ -11,7 +12,9 @@
 
 Aegis is a Model Context Protocol (MCP) server built on **NitroStack** that audits the *combined* effective permissions of an AI agent across all connected tools. It deterministically detects toxic capability combinations and data-exfiltration vectors before deployment — **at zero LLM token cost**.
 
-**🔴 Live server:** `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` — connect it to Claude, ChatGPT, or NitroStack Studio and try the walkthrough below for real.
+**🌐 Try it in your browser:** [aegis-playground.vercel.app](https://aegis-playground.vercel.app) — no login, nothing to install.
+
+**🔴 Live MCP server:** `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` — connect it to Claude, ChatGPT, or NitroStack Studio and try the [walkthrough below](#-try-it-yourself).
 
 ---
 
@@ -19,6 +22,7 @@ Aegis is a Model Context Protocol (MCP) server built on **NitroStack** that audi
 
 - [The Problem](#-the-problem)
 - [See It Work](#-see-it-work)
+- [Web Playground](#-web-playground)
 - [System Architecture](#-system-architecture)
 - [Detection & Remediation Lifecycle](#-detection--remediation-lifecycle)
 - [Tool & Capability Registry](#-tool--capability-registry)
@@ -28,6 +32,7 @@ Aegis is a Model Context Protocol (MCP) server built on **NitroStack** that audi
 - [Quickstart](#-quickstart)
 - [FAQ](#-faq)
 - [Project Structure](#-project-structure)
+- [Team](#-team)
 
 ---
 
@@ -71,7 +76,45 @@ Real, live-rendered screenshots — the actual widgets, fed the actual output of
 
 ![Attack path alert showing a critical exfiltration finding with a terminate button](docs/screenshots/attack-path-alert.png)
 
-After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0` — no attack paths, clean state.
+After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0`. Here both Gmail and Dropbox supply `SEND_EXTERNAL`, so both are disconnected.
+
+---
+
+## 💻 Web Playground
+
+A no-login browser app that runs the same engine as the MCP server: the detector, rules and graph are imported from [`src/modules/governance`](src/modules/governance), not copied. Nothing real is connected and nothing is uploaded; your workspace stays in your browser.
+
+**🌐 [Open the playground](https://aegis-playground.vercel.app)** · **▶️ [Watch the one-minute demo](docs/demo/aegis-web-demo.mp4)**
+
+![A finding card with the recommended fix, other fixes, and the fix previewed on the capability graph](docs/screenshots/web-fix.png)
+
+What it does:
+
+- **Audit an agent.** Connect tools and see the capability graph, every toxic combination and the risk score, all computed by the engine. Or load a scenario (a support assistant, a meeting notes bot, a data cleanup agent) to start from a realistic setup.
+- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope); the other option disconnects the tools. Removing a permission is marked as a simulation, because enforcing it means narrowing the scope in the real integration.
+- **Compare before and after.** After a fix, a table shows the risk score, attack paths, tools and permissions before and after, and the graph can switch back to the agent before the fix.
+- **Undo anything.** Every change is listed in an activity timeline, removed permissions can be restored, and Undo works at any point.
+- **Audit a fleet.** Keep many agents in one workspace, ranked by risk, with a summary of critical findings.
+- **Describe your own tools.** Add an internal tool (a CRM, an HR database, a webhook) by choosing the permissions it grants. The engine checks it as you edit.
+- **Import an MCP config.** Paste or upload `claude_desktop_config.json`, `.mcp.json` or VS Code `mcp.json`. Only server names, package names and URL hostnames are kept. Values under `env` and `headers` are never read, and command arguments that could hold a password or path are skipped. A built-in tool is suggested only when the name clearly matches, and you review every server first.
+- **Share the result.** Copy a link that opens the same agent in another browser, export a JSON report of the findings, or export the whole workspace (names and permissions only) for a teammate to import.
+- **Move quickly.** Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> for the command menu. A short tour runs on the first visit, and the app has light and dark themes.
+
+![After a fix: the before and after table, and the graph switched back to the agent before the fix](docs/screenshots/web-before-after.png)
+
+![The fleet view listing agents by risk, with a share panel](docs/screenshots/web-fleet.png)
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit and component tests (Vitest)
+npm run test:e2e   # browser tests in Chrome (Playwright), including axe accessibility checks
+```
+
+The browser tests cover the main flows end to end and check accessibility with axe (WCAG 2.1 A and AA) in both themes. The live site scores 100 for accessibility, best practices and SEO in Lighthouse.
+
+See [`web/README.md`](web/README.md) for details.
 
 ---
 
@@ -125,32 +168,36 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A["1. Connect Gmail"] -->|connect_tool| B["READ_PRIVATE_DATA + SEND_EXTERNAL"]
-    B --> C["🟢 SAFE — riskScore 0"]
-    C --> D["2. Connect Dropbox"]
-    D -->|connect_tool| E["+ WRITE_DATA"]
+    A["1. Connect Slack"] -->|connect_tool| B["WRITE_PUBLIC + SEND_EXTERNAL"]
+    B --> C["No rule fires — riskScore 0\n(nothing private to leak yet)"]
+    C --> D["2. Connect Calendar"]
+    D -->|connect_tool| E["+ READ_PRIVATE_DATA"]
     E --> F["Detector checks policy table"]
-    F -->|source+sink both present| G["🚨 exfiltration DETECTED"]
+    F -->|source+sink both present| G["🚨 exfiltration + public-leak DETECTED"]
     G --> H["3. Render widgets"]
-    H -->|get_capability_graph| I["Graph edge turns RED — riskScore 1"]
+    H -->|get_capability_graph| I["Graph edges turn RED — riskScore 1"]
     H -->|explain_attack_path| J["Groq: plain-English summary"]
-    I --> K["4. Remediate"]
-    K -->|apply_policy_fix| L["Every tool supplying the sink\ncapability is disconnected"]
-    L --> M["Status cleared — riskScore 0"]
+    I --> K["4. Remediate exfiltration"]
+    K -->|apply_policy_fix| L["Every tool supplying SEND_EXTERNAL\nis disconnected (Slack)"]
+    L --> M["Both paths cleared — riskScore 0\nCalendar stays connected"]
 ```
+
+A single tool can be toxic on its own: Gmail and Dropbox each grant both `READ_PRIVATE_DATA` and `SEND_EXTERNAL`, so connecting either one alone already triggers `exfiltration`.
 
 ---
 
 ## 🛠️ Tool & Capability Registry
 
-| Tool | Tool ID | Granted Capabilities | Risk Profile |
+| Tool | Tool ID | Granted Capabilities | Rules it triggers on its own |
 |:---:|---|---|:---:|
-| 📧 | `gmail` | `READ_PRIVATE_DATA`, `SEND_EXTERNAL` | 🟠 High |
-| 📦 | `dropbox` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `SEND_EXTERNAL` | 🟠 High |
-| 🗄️ | `postgres` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `DELETE_DATA` | 🔴 Critical |
-| 💬 | `slack` | `WRITE_PUBLIC`, `SEND_EXTERNAL` | 🟡 Medium |
-| 💻 | `filesystem` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `EXECUTE` | 🔴 Critical |
-| 📅 | `calendar` | `READ_PRIVATE_DATA`, `WRITE_DATA` | 🟢 Low |
+| 📧 | `gmail` | `READ_PRIVATE_DATA`, `SEND_EXTERNAL` | 🔴 `exfiltration` |
+| 📦 | `dropbox` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `SEND_EXTERNAL` | 🔴 `exfiltration` |
+| 🗄️ | `postgres` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `DELETE_DATA` | none |
+| 💬 | `slack` | `WRITE_PUBLIC`, `SEND_EXTERNAL` | none |
+| 💻 | `filesystem` | `READ_PRIVATE_DATA`, `WRITE_DATA`, `EXECUTE` | none |
+| 📅 | `calendar` | `READ_PRIVATE_DATA`, `WRITE_DATA` | none |
+
+Risk comes from combinations: Postgres + Filesystem triggers `destructive`, and any private-data reader + Slack triggers `exfiltration` and `public-leak`.
 
 ## 🎯 Toxic-Combination Policy Rules
 
@@ -170,7 +217,7 @@ Both tables are just data (`TOOL_REGISTRY` and `POLICY_RULES`) — adding a 7th 
 - **`connect_tool`** — connects a tool (`gmail`, `dropbox`, `postgres`, `slack`, `filesystem`, `calendar`) to an agent. Wrapped in `OAuthGuard` (scaffolded — enforced only if `OAUTH_REQUIRED=true` is set; open by default for local/demo use).
 - **`get_capability_graph`** — `@Widget('capability-graph')`. Returns nodes, danger edges, active attack paths, and risk score.
 - **`detect_attack_paths`** — `@Widget('attack-path-alert')`. Runs the deterministic rule engine.
-- **`apply_policy_fix`** — disconnects every tool supplying a detected rule's sink capability.
+- **`apply_policy_fix`** — clears a detected rule. By default it disconnects every tool supplying the rule's sink capability. With `fix: "remove_sink_permission"` (or `"remove_source_permission"`) it instead removes just that capability from those tools and keeps them connected, like narrowing an OAuth scope; the returned graph lists `removedPermissions`. Connecting a tool again restores its permissions.
 
 **Resource**
 - **`aegis://policies`** — the toxic-combination policy table as JSON.
@@ -199,10 +246,10 @@ flowchart LR
 
 ## ▶️ Try It Yourself
 
-Every step below works against the live server — no local setup needed. Connect `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` to Claude (Settings → Connectors → Add custom connector) or ChatGPT (Developer Mode → Plugins → Add), or point NitroStack Studio at this repo locally, then walk through the same scenario the screenshots above were taken from:
+No local setup needed. Connect `https://aegis-6a6d76ee-teamx-srmist.app.nitrocloud.ai/mcp` to Claude (Settings → Connectors → Add custom connector) or ChatGPT (Developer Mode → Plugins → Add), or point NitroStack Studio at this repo locally, then walk through the same scenario the screenshots above were taken from:
 
-1. **Connect a tool.** *"Connect gmail to demo-agent."* → `connect_tool` fires. One tool, nothing alarming yet.
-2. **Connect a second tool.** *"Now connect dropbox to demo-agent."* → the agent can now both read private data and send it externally.
+1. **Connect a tool.** *"Connect gmail to demo-agent."* → `connect_tool` fires. Gmail alone can read private mail and send messages out, so it already completes an exfiltration path.
+2. **Connect a second tool.** *"Now connect dropbox to demo-agent."* → Dropbox can also read private files and share them externally, so now two tools feed the same path.
 3. **See the risk.** *"Show me its capability graph."* → `get_capability_graph` renders — the exfiltration edge is red. This step is pure deterministic rule matching: zero LLM tokens spent to catch it.
 4. **Get a plain-English explanation.** *"What does this mean?"* → `explain_attack_path` fires — the *only* step in the whole system that calls an LLM, and only because a rule already matched.
 5. **Fix it.** *"Fix it."* → `apply_policy_fix` disconnects every tool supplying the dangerous capability. The graph goes back to `riskScore: 0`.
@@ -214,7 +261,7 @@ Use any `agentId` you like — it's just an in-memory key, not a real account.
 ## 🚀 Quickstart (run it locally)
 
 ```bash
-git clone https://github.com/prince-rai88/aegis-mcp.git
+git clone https://github.com/shreyascode11/aegis-mcp.git
 cd aegis-mcp
 npm install
 cp .env.example .env   # add GROQ_API_KEY — free at console.groq.com
@@ -253,6 +300,8 @@ aegis-mcp/
 │   ├── modules/governance/            # Security governance engine
 │   │   ├── capability.ts              # Capability model + TOOL_REGISTRY
 │   │   ├── detector.ts                # 0-token deterministic detector
+│   │   ├── graph.ts                   # Capability graph builder
+│   │   ├── remediation.ts             # What a fix disconnects or removes
 │   │   ├── policies.ts                # Toxic-combination policy rules
 │   │   ├── oauth.guard.ts             # Scaffolded OAuth guard
 │   │   ├── governance.tools.ts        # The 4 MCP tools
@@ -262,12 +311,26 @@ aegis-mcp/
 │   └── widgets/app/
 │       ├── capability-graph/          # Capability graph widget
 │       └── attack-path-alert/         # Attack path alert widget
-├── docs/screenshots/                  # Real rendered widget screenshots
+├── web/                               # Browser playground (Vite + React), runs the same engine
+├── docs/
+│   ├── screenshots/                   # Real rendered screenshots
+│   └── demo/aegis-web-demo.mp4        # One-minute playground demo
 ├── scripts/
 │   ├── test-mcp.sh                    # Stdio JSON-RPC smoke test
 │   └── preview-widgets.html           # Local widget preview, no Studio needed
 └── README.md
 ```
+
+---
+
+## 👥 Team
+
+Built by:
+
+- Shreyas ([@shreyascode11](https://github.com/shreyascode11))
+- Prince Rai ([@prince-rai88](https://github.com/prince-rai88))
+- Tulsi ([@itsTulsi](https://github.com/itsTulsi))
+- Rajdeep Shaw ([@rajdeep-pixel](https://github.com/rajdeep-pixel))
 
 ---
 

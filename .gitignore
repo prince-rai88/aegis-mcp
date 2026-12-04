@@ -55,3 +55,7 @@ uploads/
 *.pem
 *.key
 tokens.json
+.nitrostudio/
+
+# Private build spec (kept locally, not in the repo)
+AEGIS_UI_SPEC.md
