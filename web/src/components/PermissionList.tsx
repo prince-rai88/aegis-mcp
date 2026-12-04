@@ -1,4 +1,4 @@
-import { CAP_LABELS, toolLabel } from '@/engine/adapter'
+import { CAP_LABELS } from '@/engine/adapter'
 import { joinNames, ruleTitle } from '@/engine/copy'
 import { pathsUsing } from '@/engine/derive'
 import { cn } from '@/lib/utils'
@@ -23,7 +23,7 @@ export function PermissionList() {
       ) : (
         <ul className="mt-3 divide-y">
           {evaluation.capabilities.map((cap) => {
-            const tools = (evaluation.sources[cap] ?? []).map(toolLabel)
+            const tools = (evaluation.sources[cap] ?? []).map((id) => evaluation.names[id] ?? id)
             const paths = pathsUsing(evaluation, cap)
             return (
               <li key={cap} className="grid gap-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline sm:gap-4">

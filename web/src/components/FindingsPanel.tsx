@@ -1,19 +1,21 @@
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type RefObject } from 'react'
 import { Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CAP_LABELS, listRules, planDisconnectFix, toolLabel, type AttackPath } from '@/engine/adapter'
+import { CAP_LABELS, listRules, planDisconnectFix, type AttackPath, type Evaluation } from '@/engine/adapter'
 import { formatScore, joinNames, ruleExample, ruleTitle } from '@/engine/copy'
-import { useEvaluation, usePlayground, type LastFix } from '@/state/playground'
+import { useEvaluation, useLastFix, usePlayground, type LastFix } from '@/state/playground'
 import { ClearBadge, SeverityBadge } from './severity'
 
-function FindingCard({ path, tools, scoreBefore }: { path: AttackPath; tools: string[]; scoreBefore: number }) {
+function FindingCard({ path, evaluation }: { path: AttackPath; evaluation: Evaluation }) {
+  const { tools, score: scoreBefore, catalog } = evaluation
+  const name = (toolId: string) => evaluation.names[toolId] ?? toolId
   const applyFix = usePlayground((s) => s.applyFix)
   const setPreview = usePlayground((s) => s.setPreview)
   const setPinned = usePlayground((s) => s.setPinned)
   const highlighted = usePlayground((s) => s.pinned?.kind === 'path' && s.pinned.ruleId === path.ruleId)
   const [explaining, setExplaining] = useState(false)
   const id = useId()
-  const plan = useMemo(() => planDisconnectFix(tools, path.ruleId), [tools, path.ruleId])
+  const plan = useMemo(() => planDisconnectFix(tools, path.ruleId, catalog), [tools, path.ruleId, catalog])
   const title = ruleTitle(path.ruleId)
 
   if (!plan) return null
@@ -23,7 +25,7 @@ function FindingCard({ path, tools, scoreBefore }: { path: AttackPath; tools: st
   const previewFix = () => setPreview({ kind: 'fix', ruleId: path.ruleId })
   const clearPreview = () => setPreview(null)
   const leavesCard = (event: FocusEvent) => !event.currentTarget.contains(event.relatedTarget as Node | null)
-  const removedNames = joinNames(plan.removed.map(toolLabel))
+  const removedNames = joinNames(plan.removed.map(name))
   const remaining = plan.after.paths.length
 
   return (
@@ -46,7 +48,7 @@ function FindingCard({ path, tools, scoreBefore }: { path: AttackPath; tools: st
           {path.source} + {path.sink}
         </p>
         <p className="mt-2 text-sm">{path.message}</p>
-        <p className="mt-1 text-sm text-muted-foreground">Through {joinNames(path.viaTools.map(toolLabel))}</p>
+        <p className="mt-1 text-sm text-muted-foreground">Through {joinNames(path.viaTools.map(name))}</p>
 
         <div id={`${id}-preview`} className="mt-3 rounded-lg bg-muted p-3 text-sm">
           <p>
@@ -102,7 +104,15 @@ function FindingCard({ path, tools, scoreBefore }: { path: AttackPath; tools: st
   )
 }
 
-function FixNotice({ fix, headingRef }: { fix: LastFix; headingRef: RefObject<HTMLHeadingElement | null> }) {
+function FixNotice({
+  fix,
+  names,
+  headingRef,
+}: {
+  fix: LastFix
+  names: Record<string, string>
+  headingRef: RefObject<HTMLHeadingElement | null>
+}) {
   const undo = usePlayground((s) => s.undo)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -115,7 +125,7 @@ function FixNotice({ fix, headingRef }: { fix: LastFix; headingRef: RefObject<HT
     <div ref={ref} tabIndex={-1} role="status" className="rounded-xl border border-border-strong bg-card p-4 text-sm">
       <p>
         Fixed <span className="font-medium">{ruleTitle(fix.ruleId)}</span> by disconnecting{' '}
-        {joinNames(fix.removed.map(toolLabel))}.
+        {joinNames(fix.removed.map((id) => names[id] ?? id))}.
       </p>
       <Button
         size="sm"
@@ -135,7 +145,7 @@ function FixNotice({ fix, headingRef }: { fix: LastFix; headingRef: RefObject<HT
 
 export function FindingsPanel() {
   const evaluation = useEvaluation()
-  const lastFix = usePlayground((s) => s.lastFix)
+  const lastFix = useLastFix()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasTools = evaluation.tools.length > 0
 
@@ -145,7 +155,7 @@ export function FindingsPanel() {
         Findings
       </h2>
 
-      {lastFix && <FixNotice fix={lastFix} headingRef={headingRef} />}
+      {lastFix && <FixNotice fix={lastFix} names={evaluation.names} headingRef={headingRef} />}
 
       {!hasTools && !lastFix && (
         <p className="rounded-xl border border-dashed border-border-strong p-4 text-sm text-muted-foreground">
@@ -163,7 +173,7 @@ export function FindingsPanel() {
       {evaluation.paths.length > 0 && (
         <ul className="grid gap-3">
           {evaluation.paths.map((path) => (
-            <FindingCard key={path.ruleId} path={path} tools={evaluation.tools} scoreBefore={evaluation.score} />
+            <FindingCard key={path.ruleId} path={path} evaluation={evaluation} />
           ))}
         </ul>
       )}

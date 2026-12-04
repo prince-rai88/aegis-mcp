@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { listRules, listTools } from '@/engine/adapter'
+import { listRules } from '@/engine/adapter'
 import { formatScore, highestSeverity, SEVERITY_LABEL } from '@/engine/copy'
 import { useAnimatedNumber } from '@/hooks/useAnimatedNumber'
 import { cn } from '@/lib/utils'
-import { useEvaluation, usePlayground } from '@/state/playground'
+import { useCatalog, useEvaluation, useLastFix } from '@/state/playground'
 import { severityText } from './severity-styles'
 
 function Tile({ label, value, note, valueClass }: { label: string; value: ReactNode; note: ReactNode; valueClass?: string }) {
@@ -18,7 +18,8 @@ function Tile({ label, value, note, valueClass }: { label: string; value: ReactN
 
 export function ScoreTiles() {
   const evaluation = useEvaluation()
-  const lastFix = usePlayground((s) => s.lastFix)
+  const lastFix = useLastFix()
+  const catalog = useCatalog()
   const top = highestSeverity(evaluation.paths.map((p) => p.severity))
 
   const score = useAnimatedNumber(evaluation.score)
@@ -45,7 +46,7 @@ export function ScoreTiles() {
           value={Math.round(pathCount)}
           note={lastFix ? `was ${lastFix.pathsBefore} before the fix` : `from ${listRules().length} rules`}
         />
-        <Tile label="Tools connected" value={Math.round(toolCount)} note={`of ${listTools().length} available`} />
+        <Tile label="Tools connected" value={Math.round(toolCount)} note={`of ${catalog.tools.length} in the library`} />
         <Tile label="Permissions revoked" value={0} note="none so far" />
       </dl>
       <p aria-live="polite" className="sr-only">

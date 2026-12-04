@@ -1,17 +1,18 @@
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CAP_LABELS, listTools, toolCapabilities, toolLabel, type Evaluation } from '@/engine/adapter'
+import { CAP_LABELS, type Evaluation, type ToolDef } from '@/engine/adapter'
 import { edgeSeverity } from '@/engine/derive'
 import { cn } from '@/lib/utils'
-import { useEvaluation, usePlayground } from '@/state/playground'
+import { useCatalog, useEvaluation, usePlayground } from '@/state/playground'
 import { SeverityIcon } from './severity'
 import { severityBorder, severityText } from './severity-styles'
 
-function ToolCard({ toolId, evaluation }: { toolId: string; evaluation: Evaluation }) {
+function ToolCard({ tool, evaluation }: { tool: ToolDef; evaluation: Evaluation }) {
+  const toolId = tool.id
   const connected = evaluation.tools.includes(toolId)
   const connect = usePlayground((s) => s.connect)
   const disconnect = usePlayground((s) => s.disconnect)
-  const name = toolLabel(toolId)
+  const name = tool.name
   const nameId = `tool-${toolId}-name`
 
   return (
@@ -42,7 +43,7 @@ function ToolCard({ toolId, evaluation }: { toolId: string; evaluation: Evaluati
         </Button>
       </div>
       <ul aria-label={`${name} permissions`} className="mt-2 flex flex-wrap gap-1.5">
-        {toolCapabilities(toolId).map((cap) => {
+        {tool.capabilities.map((cap) => {
           const severity = connected ? edgeSeverity(evaluation, toolId, cap) : null
           return (
             <li
@@ -65,6 +66,7 @@ function ToolCard({ toolId, evaluation }: { toolId: string; evaluation: Evaluati
 
 export function ToolLibrary() {
   const evaluation = useEvaluation()
+  const catalog = useCatalog()
   return (
     <section aria-labelledby="tools-title">
       <h2 id="tools-title" className="font-display text-lg font-semibold">
@@ -72,8 +74,8 @@ export function ToolLibrary() {
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">Add tools to the sample agent. Nothing real is connected.</p>
       <ul className="mt-3 grid gap-2">
-        {listTools().map((toolId) => (
-          <ToolCard key={toolId} toolId={toolId} evaluation={evaluation} />
+        {catalog.tools.map((tool) => (
+          <ToolCard key={tool.id} tool={tool} evaluation={evaluation} />
         ))}
       </ul>
     </section>

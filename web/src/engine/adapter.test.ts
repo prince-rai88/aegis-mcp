@@ -45,6 +45,7 @@ describe('engine adapter: behaviour', () => {
     expect(evaluate([])).toEqual({
       tools: [],
       names: expect.objectContaining({ gmail: 'Gmail' }),
+      catalog: expect.objectContaining({ registry: expect.any(Object) }),
       capabilities: [],
       sources: {},
       paths: [],

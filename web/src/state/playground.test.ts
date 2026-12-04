@@ -1,17 +1,23 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { usePlayground } from './playground'
+import { selectActiveAgent, usePlayground } from './playground'
 
 const state = () => usePlayground.getState()
+const tools = () => selectActiveAgent(state())?.tools
 
-describe('playground state', () => {
+describe('playground state: the open agent', () => {
   beforeEach(() => state().reset())
 
-  it('connects tools once, in registry order, and ignores unknown IDs', () => {
+  it('starts with one empty sample agent', () => {
+    expect(state().workspace.agents).toEqual([{ id: 'agent-sample', name: 'Sample agent', tools: [] }])
+    expect(state().view).toBe('agent')
+  })
+
+  it('connects tools once, in library order, and ignores unknown IDs', () => {
     state().connect('slack')
     state().connect('gmail')
     state().connect('gmail')
     state().connect('nope')
-    expect(state().connected).toEqual(['gmail', 'slack'])
+    expect(tools()).toEqual(['gmail', 'slack'])
     expect(state().past).toHaveLength(2)
   })
 
@@ -19,14 +25,14 @@ describe('playground state', () => {
     state().connect('gmail')
     state().connect('dropbox')
     expect(state().applyFix('exfiltration')?.sort()).toEqual(['dropbox', 'gmail'])
-    expect(state().connected).toEqual([])
-    expect(state().lastFix).toMatchObject({ ruleId: 'exfiltration', scoreBefore: 1, pathsBefore: 1 })
+    expect(tools()).toEqual([])
+    expect(state().lastFix).toMatchObject({ agentId: 'agent-sample', ruleId: 'exfiltration', scoreBefore: 1, pathsBefore: 1 })
   })
 
   it('does nothing for a rule that is not firing', () => {
     state().connect('slack')
     expect(state().applyFix('exfiltration')).toBeNull()
-    expect(state().connected).toEqual(['slack'])
+    expect(tools()).toEqual(['slack'])
     expect(state().past).toHaveLength(1)
   })
 
@@ -34,19 +40,19 @@ describe('playground state', () => {
     state().connect('calendar')
     state().connect('slack')
     state().applyFix('public-leak')
-    expect(state().connected).toEqual(['calendar'])
+    expect(tools()).toEqual(['calendar'])
 
     state().undo()
-    expect(state().connected).toEqual(['slack', 'calendar'])
+    expect(tools()).toEqual(['slack', 'calendar'])
     expect(state().lastFix).toBeNull()
 
     state().disconnect('calendar')
     state().undo()
     state().undo()
     state().undo()
-    expect(state().connected).toEqual([])
+    expect(tools()).toEqual([])
     state().undo()
-    expect(state().connected).toEqual([])
+    expect(tools()).toEqual([])
   })
 
   it('clears the fix note on the next change', () => {
@@ -54,5 +60,73 @@ describe('playground state', () => {
     state().applyFix('exfiltration')
     state().connect('slack')
     expect(state().lastFix).toBeNull()
+  })
+})
+
+describe('playground state: agents and custom tools', () => {
+  beforeEach(() => state().reset())
+
+  it('creates, opens, renames and deletes agents, all undoable', () => {
+    const id = state().createAgent('  Payroll   bot ', ['postgres', 'nope'])!
+    expect(state().workspace.agents.find((a) => a.id === id)).toEqual({ id, name: 'Payroll bot', tools: ['postgres'] })
+    expect(state().createAgent('   ')).toBeNull()
+
+    state().openAgent(id)
+    expect(state().activeAgentId).toBe(id)
+    expect(state().view).toBe('agent')
+
+    state().renameAgent(id, 'Payroll assistant')
+    expect(selectActiveAgent(state())?.name).toBe('Payroll assistant')
+
+    state().deleteAgent(id)
+    expect(state().workspace.agents.map((a) => a.id)).toEqual(['agent-sample'])
+    expect(state().view).toBe('fleet')
+
+    state().undo()
+    expect(state().workspace.agents.some((a) => a.id === id)).toBe(true)
+  })
+
+  it('keeps each agent’s tools separate', () => {
+    const other = state().createAgent('Other')!
+    state().connect('gmail')
+    state().openAgent(other)
+    state().connect('slack')
+    expect(state().workspace.agents.map((a) => a.tools)).toEqual([['gmail'], ['slack']])
+  })
+
+  it('only shows the fix note on the agent it was applied to', () => {
+    const other = state().createAgent('Other')!
+    state().connect('gmail')
+    state().applyFix('exfiltration')
+    expect(state().lastFix?.agentId).toBe('agent-sample')
+    state().openAgent(other)
+    expect(state().lastFix?.agentId).not.toBe(state().activeAgentId)
+  })
+
+  it('adds, edits and deletes custom tools, removing them from agents', () => {
+    state().saveCustomTool({ id: 'custom-hr-1', name: 'HR system', capabilities: ['READ_PRIVATE_DATA'], builtIn: false })
+    state().connect('custom-hr-1')
+    state().connect('slack')
+    expect(tools()).toEqual(['slack', 'custom-hr-1'])
+
+    state().saveCustomTool({ id: 'custom-hr-1', name: 'HR system v2', capabilities: ['READ_PRIVATE_DATA', 'EXECUTE'], builtIn: false })
+    expect(state().workspace.customTools).toEqual([
+      { id: 'custom-hr-1', name: 'HR system v2', capabilities: ['READ_PRIVATE_DATA', 'EXECUTE'], builtIn: false },
+    ])
+
+    state().deleteCustomTool('custom-hr-1')
+    expect(state().workspace.customTools).toEqual([])
+    expect(tools()).toEqual(['slack'])
+  })
+
+  it('refuses a custom tool that would replace a built-in one', () => {
+    state().saveCustomTool({ id: 'gmail', name: 'Not Gmail', capabilities: [], builtIn: false })
+    expect(state().workspace.customTools).toEqual([])
+  })
+
+  it('loads clearly labelled example agents into the fleet', () => {
+    state().loadExamples()
+    expect(state().view).toBe('fleet')
+    expect(state().workspace.agents.slice(1).every((a) => a.name.endsWith('(example)'))).toBe(true)
   })
 })

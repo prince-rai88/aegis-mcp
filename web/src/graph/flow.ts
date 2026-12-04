@@ -10,10 +10,8 @@
 import dagre from '@dagrejs/dagre'
 import type { Edge, Node } from '@xyflow/react'
 import {
-  AGENT_LABEL,
   CAP_LABELS,
   planDisconnectFix,
-  toolLabel,
   type Capability,
   type Evaluation,
   type Severity,
@@ -149,7 +147,7 @@ function focusSets(flow: Flow, focus: GraphFocus, evaluation: Evaluation) {
     return { mode: 'active' as const, nodeIds }
   }
 
-  const plan = planDisconnectFix(evaluation.tools, focus.ruleId)
+  const plan = planDisconnectFix(evaluation.tools, focus.ruleId, evaluation.catalog)
   if (!plan) return null
   for (const toolId of plan.removed) nodeIds.add(`tool:${toolId}`)
   for (const cap of evaluation.capabilities) {
@@ -189,19 +187,21 @@ export function applyFocus(flow: Flow, focus: GraphFocus | null, evaluation: Eva
 /** One sentence describing the current focus, shown under the graph. */
 export function describeFocus(focus: GraphFocus | null, evaluation: Evaluation): string | null {
   if (!focus) return null
+  const name = (toolId: string) => evaluation.names[toolId] ?? toolId
 
   if (focus.kind === 'node') {
     if (focus.id === 'agent') {
       const n = evaluation.tools.length
-      return `${AGENT_LABEL}: ${n} ${n === 1 ? 'tool' : 'tools'} connected.`
+      const agent = evaluation.graph.nodes.find((node) => node.type === 'agent')?.label ?? 'Agent'
+      return `${agent}: ${n} ${n === 1 ? 'tool' : 'tools'} connected.`
     }
     if (focus.id.startsWith('tool:')) {
       const toolId = toolIdOf(focus.id)
       const caps = evaluation.graph.edges.filter((e) => e.source === focus.id).map((e) => CAP_LABELS[capOf(e.target)])
-      return `${toolLabel(toolId)} grants ${joinNames(caps)}.`
+      return caps.length ? `${name(toolId)} grants ${joinNames(caps)}.` : `${name(toolId)} grants no permissions.`
     }
     const cap = capOf(focus.id)
-    const from = joinNames((evaluation.sources[cap] ?? []).map(toolLabel))
+    const from = joinNames((evaluation.sources[cap] ?? []).map(name))
     const rules = pathsUsing(evaluation, cap).map((p) => ruleTitle(p.ruleId))
     return `${CAP_LABELS[cap]} comes from ${from}.` + (rules.length ? ` Part of: ${joinNames(rules)}.` : '')
   }
@@ -209,8 +209,8 @@ export function describeFocus(focus: GraphFocus | null, evaluation: Evaluation):
   const path = evaluation.paths.find((p) => p.ruleId === focus.ruleId)
   if (!path) return null
   if (focus.kind === 'path') {
-    return `${ruleTitle(path.ruleId)}: ${CAP_LABELS[path.source as Capability]} and ${CAP_LABELS[path.sink as Capability]} through ${joinNames(path.viaTools.map(toolLabel))}.`
+    return `${ruleTitle(path.ruleId)}: ${CAP_LABELS[path.source as Capability]} and ${CAP_LABELS[path.sink as Capability]} through ${joinNames(path.viaTools.map(name))}.`
   }
-  const plan = planDisconnectFix(evaluation.tools, focus.ruleId)
-  return plan ? `The fix would disconnect ${joinNames(plan.removed.map(toolLabel))} (shown dashed).` : null
+  const plan = planDisconnectFix(evaluation.tools, focus.ruleId, evaluation.catalog)
+  return plan ? `The fix would disconnect ${joinNames(plan.removed.map(name))} (shown dashed).` : null
 }

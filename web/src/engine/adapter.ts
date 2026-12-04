@@ -76,6 +76,8 @@ export interface Evaluation {
   tools: string[]
   /** Display names for the catalog's tools. */
   names: Record<string, string>
+  /** The catalog this evaluation used (for follow-up calls such as planDisconnectFix). */
+  catalog: Catalog
   /** Union of the connected tools' capabilities. */
   capabilities: Capability[]
   /** For each capability the agent has, the connected tools that supply it. */
@@ -135,6 +137,7 @@ export function evaluate(
   return {
     tools,
     names,
+    catalog,
     capabilities: capabilitiesOf(tools, registry),
     sources: Object.fromEntries(capabilitySourcesOf(tools, registry)),
     paths,
@@ -156,6 +159,7 @@ export function planDisconnectFix(
   catalog: Catalog = BUILT_IN_CATALOG,
 ): FixPlan | null {
   const before = evaluate(toolIds, catalog)
+  const agentLabel = before.graph.nodes.find((n) => n.type === 'agent')?.label
   const path = before.paths.find((p) => p.ruleId === ruleId)
   if (!path) return null
   const sink = path.sink as Capability
@@ -163,6 +167,7 @@ export function planDisconnectFix(
   const after = evaluate(
     before.tools.filter((toolId) => !removed.includes(toolId)),
     catalog,
+    agentLabel,
   )
   return { ruleId, sink, removed, after }
 }
