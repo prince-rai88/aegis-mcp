@@ -7,7 +7,10 @@ export type Capability =
     | 'DELETE_DATA'
     | 'EXECUTE';
 
-export const TOOL_REGISTRY: Record<string, Capability[]> = {
+/** Tool ID -> the capabilities it grants. */
+export type ToolRegistry = Record<string, Capability[]>;
+
+export const TOOL_REGISTRY: ToolRegistry = {
     gmail: ['SEND_EXTERNAL', 'READ_PRIVATE_DATA'],
     dropbox: ['READ_PRIVATE_DATA', 'WRITE_DATA', 'SEND_EXTERNAL'],
     postgres: ['READ_PRIVATE_DATA', 'WRITE_DATA', 'DELETE_DATA'],
@@ -48,26 +51,39 @@ export function disconnectTool(agentId: string, toolId: string): string[] {
     return getAgentTools(agentId);
 }
 
-/** The agent's union of capabilities across all connected tools. */
-export function getEffectiveCapabilities(agentId: string): Capability[] {
+/**
+ * Pure: the union of capabilities granted by these tools. The registry defaults
+ * to the built-in one; the web playground passes one that includes custom tools.
+ */
+export function capabilitiesOf(toolIds: string[], registry: ToolRegistry = TOOL_REGISTRY): Capability[] {
     const caps = new Set<Capability>();
-    for (const toolId of getAgentTools(agentId)) {
-        for (const cap of TOOL_REGISTRY[toolId] ?? []) {
+    for (const toolId of toolIds) {
+        for (const cap of registry[toolId] ?? []) {
             caps.add(cap);
         }
     }
     return Array.from(caps);
 }
 
-/** For each capability the agent currently has, which connected tools supply it. */
-export function getCapabilitySources(agentId: string): Map<Capability, string[]> {
+/** Pure: for each capability these tools grant, which of the tools supply it. */
+export function capabilitySourcesOf(toolIds: string[], registry: ToolRegistry = TOOL_REGISTRY): Map<Capability, string[]> {
     const sources = new Map<Capability, string[]>();
-    for (const toolId of getAgentTools(agentId)) {
-        for (const cap of TOOL_REGISTRY[toolId] ?? []) {
+    for (const toolId of toolIds) {
+        for (const cap of registry[toolId] ?? []) {
             const list = sources.get(cap) ?? [];
             list.push(toolId);
             sources.set(cap, list);
         }
     }
     return sources;
+}
+
+/** The agent's union of capabilities across all connected tools. */
+export function getEffectiveCapabilities(agentId: string): Capability[] {
+    return capabilitiesOf(getAgentTools(agentId));
+}
+
+/** For each capability the agent currently has, which connected tools supply it. */
+export function getCapabilitySources(agentId: string): Map<Capability, string[]> {
+    return capabilitySourcesOf(getAgentTools(agentId));
 }

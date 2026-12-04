@@ -1,5 +1,5 @@
-import { getEffectiveCapabilities, getCapabilitySources } from './capability.js';
-import { POLICY_RULES, type Severity } from './policies.js';
+import { getCapabilitySources, type Capability } from './capability.js';
+import { POLICY_RULES, type PolicyRule, type Severity } from './policies.js';
 
 export interface AttackPath {
     ruleId: string;
@@ -22,12 +22,19 @@ const SEVERITY_WEIGHT: Record<Severity, number> = {
  * that supply each side.
  */
 export function detectAttackPaths(agentId: string): AttackPath[] {
-    const effectiveCaps = new Set(getEffectiveCapabilities(agentId));
-    const sources = getCapabilitySources(agentId);
+    return detectPaths(getCapabilitySources(agentId));
+}
+
+/**
+ * Pure: the same detection over a capability -> supplying-tools map (as built by
+ * capabilitySourcesOf), so callers can run it on any set of tools without the
+ * per-agent store. The capabilities present are exactly the map's keys.
+ */
+export function detectPaths(sources: Map<Capability, string[]>, rules: PolicyRule[] = POLICY_RULES): AttackPath[] {
     const paths: AttackPath[] = [];
 
-    for (const rule of POLICY_RULES) {
-        if (!effectiveCaps.has(rule.source) || !effectiveCaps.has(rule.sink)) {
+    for (const rule of rules) {
+        if (!sources.has(rule.source) || !sources.has(rule.sink)) {
             continue;
         }
         const viaTools = Array.from(new Set([

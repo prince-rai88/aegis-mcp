@@ -1,5 +1,12 @@
-import { getAgentTools, getEffectiveCapabilities, TOOL_REGISTRY, type Capability } from './capability.js';
-import { detectAttackPaths, computeRiskScore } from './detector.js';
+import {
+    capabilitiesOf,
+    capabilitySourcesOf,
+    getAgentTools,
+    TOOL_REGISTRY,
+    type Capability,
+    type ToolRegistry,
+} from './capability.js';
+import { detectPaths, computeRiskScore } from './detector.js';
 
 // Pure module (no NitroStack, Node or network imports): shared by the MCP tools
 // and the web playground in web/.
@@ -19,9 +26,16 @@ export function toolLabel(toolId: string): string {
 }
 
 export function buildCapabilityGraph(agentId: string) {
-    const tools = getAgentTools(agentId);
-    const effectiveCaps = getEffectiveCapabilities(agentId);
-    const attackPaths = detectAttackPaths(agentId);
+    return buildGraph(agentId, getAgentTools(agentId));
+}
+
+/**
+ * Pure: the capability graph for any set of tools, without the per-agent store.
+ * `agentId` only labels the agent node.
+ */
+export function buildGraph(agentId: string, tools: string[], registry: ToolRegistry = TOOL_REGISTRY) {
+    const effectiveCaps = capabilitiesOf(tools, registry);
+    const attackPaths = detectPaths(capabilitySourcesOf(tools, registry));
     const riskScore = computeRiskScore(attackPaths);
 
     const nodes = [
@@ -33,7 +47,7 @@ export function buildCapabilityGraph(agentId: string) {
     const edges: { id: string; source: string; target: string; danger: boolean }[] = [];
     let edgeIndex = 0;
     for (const toolId of tools) {
-        for (const cap of TOOL_REGISTRY[toolId] ?? []) {
+        for (const cap of registry[toolId] ?? []) {
             const danger = attackPaths.some(
                 (path) => (path.source === cap || path.sink === cap) && path.viaTools.includes(toolId)
             );

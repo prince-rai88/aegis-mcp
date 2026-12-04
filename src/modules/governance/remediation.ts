@@ -1,4 +1,4 @@
-import { TOOL_REGISTRY, type Capability } from './capability.js';
+import { TOOL_REGISTRY, type Capability, type ToolRegistry } from './capability.js';
 
 // Pure module (no NitroStack, Node or network imports): shared by the MCP tools
 // and the web playground in web/.
@@ -10,6 +10,10 @@ import { TOOL_REGISTRY, type Capability } from './capability.js';
  * independently supplies the sink (e.g. both gmail and dropbox grant
  * SEND_EXTERNAL); removing all of them is what guarantees the rule stops firing.
  */
-export function toolsSupplyingSink(connectedTools: string[], sink: Capability): string[] {
-    return connectedTools.filter((toolId) => TOOL_REGISTRY[toolId]?.includes(sink));
+export function toolsSupplyingSink(
+    connectedTools: string[],
+    sink: Capability,
+    registry: ToolRegistry = TOOL_REGISTRY,
+): string[] {
+    return connectedTools.filter((toolId) => registry[toolId]?.includes(sink));
 }

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_LABEL, evaluate, isKnownTool, listRules, listTools, planDisconnectFix, toolCapabilities } from './adapter'
+import {
+  AGENT_LABEL,
+  evaluate,
+  isKnownTool,
+  listRules,
+  listTools,
+  makeCatalog,
+  planDisconnectFix,
+  toolCapabilities,
+} from './adapter'
 
 // AEGIS_UI_SPEC.md §2, run against the real engine.
 const EXPECTED: { tools: string[]; score: number; rules: string[] }[] = [
@@ -35,6 +44,7 @@ describe('engine adapter: behaviour', () => {
   it('returns an empty result for no tools', () => {
     expect(evaluate([])).toEqual({
       tools: [],
+      names: expect.objectContaining({ gmail: 'Gmail' }),
       capabilities: [],
       sources: {},
       paths: [],
@@ -115,5 +125,40 @@ describe('engine adapter: disconnect fix (same choice as apply_policy_fix)', () 
   it('returns null for a rule that is not firing', () => {
     expect(planDisconnectFix(['slack'], 'exfiltration')).toBeNull()
     expect(planDisconnectFix(['gmail'], 'no-such-rule')).toBeNull()
+  })
+})
+
+describe('engine adapter: custom tools', () => {
+  const catalog = makeCatalog([
+    { id: 'custom-hr-db', name: 'HR database', capabilities: ['READ_PRIVATE_DATA'], builtIn: false },
+    { id: 'custom-webhook', name: 'Outbound webhook', capabilities: ['SEND_EXTERNAL'], builtIn: false },
+    // A custom tool may not shadow a built-in one.
+    { id: 'gmail', name: 'Fake Gmail', capabilities: [], builtIn: false },
+  ])
+
+  it('lists built-in tools first, then custom ones, and ignores shadowing IDs', () => {
+    expect(listTools(catalog)).toEqual([...listTools(), 'custom-hr-db', 'custom-webhook'])
+    expect(toolCapabilities('gmail', catalog)).toEqual(['SEND_EXTERNAL', 'READ_PRIVATE_DATA'])
+    expect(catalog.names['gmail']).toBe('Gmail')
+  })
+
+  it('runs the real rules over custom tools', () => {
+    const result = evaluate(['custom-hr-db', 'custom-webhook'], catalog, 'Payroll bot')
+    expect(result.paths.map((p) => p.ruleId)).toEqual(['exfiltration'])
+    expect(result.score).toBe(1)
+    expect(result.graph.nodes.find((n) => n.id === 'agent')?.label).toBe('Payroll bot')
+    expect(result.graph.nodes.find((n) => n.id === 'tool:custom-hr-db')?.label).toBe('HR database')
+    expect(result.graph.edges.every((e) => e.danger)).toBe(true)
+  })
+
+  it('a custom tool alone is evaluated like any other', () => {
+    expect(evaluate(['custom-hr-db'], catalog).paths).toEqual([])
+    expect(() => evaluate(['custom-hr-db'])).toThrow(/Unknown tool/)
+  })
+
+  it('plans the disconnect fix over custom tools', () => {
+    const plan = planDisconnectFix(['custom-hr-db', 'custom-webhook', 'slack'], 'exfiltration', catalog)
+    expect(plan?.removed).toEqual(['custom-webhook', 'slack'])
+    expect(plan?.after.tools).toEqual(['custom-hr-db'])
   })
 })
