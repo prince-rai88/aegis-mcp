@@ -7,6 +7,7 @@ import {
   listTools,
   makeCatalog,
   planDisconnectFix,
+  planFixes,
   toolCapabilities,
 } from './adapter'
 
@@ -44,6 +45,7 @@ describe('engine adapter: behaviour', () => {
   it('returns an empty result for no tools', () => {
     expect(evaluate([])).toEqual({
       tools: [],
+      revoked: {},
       names: expect.objectContaining({ gmail: 'Gmail' }),
       catalog: expect.objectContaining({ registry: expect.any(Object) }),
       capabilities: [],
@@ -161,5 +163,50 @@ describe('engine adapter: custom tools', () => {
     const plan = planDisconnectFix(['custom-hr-db', 'custom-webhook', 'slack'], 'exfiltration', catalog)
     expect(plan?.removed).toEqual(['custom-webhook', 'slack'])
     expect(plan?.after.tools).toEqual(['custom-hr-db'])
+  })
+})
+
+describe('engine adapter: removed permissions and fix options', () => {
+  it('evaluates a tool without the permissions removed from it', () => {
+    const ev = evaluate(['gmail'], undefined, undefined, { gmail: ['SEND_EXTERNAL'], slack: ['WRITE_PUBLIC'] })
+    expect(ev.capabilities).toEqual(['READ_PRIVATE_DATA'])
+    expect(ev.paths).toEqual([])
+    expect(ev.score).toBe(0)
+    // Only connected tools and permissions they really grant are kept.
+    expect(ev.revoked).toEqual({ gmail: ['SEND_EXTERNAL'] })
+    expect(ev.graph.edges.map((e) => e.target)).toEqual(['cap:READ_PRIVATE_DATA'])
+  })
+
+  it('offers removing either permission, or disconnecting, best first', () => {
+    const options = planFixes(evaluate(['gmail', 'dropbox']), 'exfiltration')
+    expect(options.map((o) => [o.id, o.tools, o.after.score])).toEqual([
+      ['revoke:SEND_EXTERNAL', ['gmail', 'dropbox'], 0],
+      ['revoke:READ_PRIVATE_DATA', ['gmail', 'dropbox'], 0],
+      ['disconnect:SEND_EXTERNAL', ['gmail', 'dropbox'], 0],
+    ])
+    expect(options[0]?.after.tools).toEqual(['gmail', 'dropbox'])
+    expect(options[2]?.after.tools).toEqual([])
+  })
+
+  it('ranks a fix that clears more findings first', () => {
+    // Removing Send External from Slack leaves the public leak; removing Read Private Data clears both.
+    const options = planFixes(evaluate(['calendar', 'slack']), 'exfiltration')
+    expect(options.map((o) => [o.id, o.after.score])).toEqual([
+      ['revoke:READ_PRIVATE_DATA', 0],
+      ['disconnect:SEND_EXTERNAL', 0],
+      ['revoke:SEND_EXTERNAL', 0.6],
+    ])
+  })
+
+  it('plans the disconnect from what tools still grant after removals', () => {
+    // Gmail no longer sends externally, so only Slack would be disconnected.
+    const ev = evaluate(['gmail', 'slack'], undefined, undefined, { gmail: ['SEND_EXTERNAL'] })
+    const disconnect = planFixes(ev, 'exfiltration').find((o) => o.kind === 'disconnect')
+    expect(disconnect?.tools).toEqual(['slack'])
+    expect(disconnect?.after.revoked).toEqual({ gmail: ['SEND_EXTERNAL'] })
+  })
+
+  it('offers nothing for a rule that is not firing', () => {
+    expect(planFixes(evaluate(['slack']), 'exfiltration')).toEqual([])
   })
 })

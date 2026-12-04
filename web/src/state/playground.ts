@@ -10,7 +10,18 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { evaluate, makeCatalog, planDisconnectFix, type Catalog, type Evaluation, type ToolDef } from '@/engine/adapter'
+import {
+  evaluate,
+  makeCatalog,
+  planFixes,
+  type Capability,
+  type Catalog,
+  type Evaluation,
+  type FixKind,
+  type FixOption,
+  type Revoked,
+  type ToolDef,
+} from '@/engine/adapter'
 import {
   DEFAULT_AGENT_ID,
   cleanName,
@@ -27,16 +38,24 @@ export type { Agent, Workspace }
 export interface LastFix {
   agentId: string
   ruleId: string
-  removed: string[]
+  kind: FixKind
+  /** The permission taken away. */
+  capability: Capability
+  /** Tools that lost the permission (revoke) or were disconnected (disconnect). */
+  tools: string[]
   scoreBefore: number
   pathsBefore: number
 }
 
 /**
  * What the graph emphasises. `node`: a node and its neighbours. `path`: the
- * tools and capabilities of one finding. `fix`: what that finding's fix removes.
+ * tools and capabilities of one finding. `fix`: what one of that finding's
+ * fixes removes (the recommended one if `optionId` is omitted).
  */
-export type GraphFocus = { kind: 'node'; id: string } | { kind: 'path'; ruleId: string } | { kind: 'fix'; ruleId: string }
+export type GraphFocus =
+  | { kind: 'node'; id: string }
+  | { kind: 'path'; ruleId: string }
+  | { kind: 'fix'; ruleId: string; optionId?: string }
 
 export type View = 'fleet' | 'agent'
 
@@ -56,8 +75,13 @@ interface PlaygroundState extends Snapshot {
 
   connect: (toolId: string) => void
   disconnect: (toolId: string) => void
-  /** Apply the engine's disconnect fix for a rule. Returns the tools removed, or null if the rule isn't firing. */
-  applyFix: (ruleId: string) => string[] | null
+  /**
+   * Apply one fix for a finding on the open agent: the recommended one, or the
+   * option with this ID. Returns the option applied, or null if there is none.
+   */
+  applyFix: (ruleId: string, optionId?: string) => FixOption | null
+  /** Give a connected tool back the permissions removed from it. */
+  restorePermissions: (toolId: string) => void
   undo: () => void
   reset: () => void
 
@@ -108,6 +132,18 @@ export const selectActiveAgent = (s: Pick<PlaygroundState, 'workspace' | 'active
 
 export const selectCatalog = (s: Pick<PlaygroundState, 'workspace'>): Catalog => catalogFor(s.workspace.customTools)
 
+/** The engine's evaluation of one agent, with its removed permissions applied. */
+export function evaluateAgent(agent: Agent, catalog: Catalog): Evaluation {
+  return evaluate(agent.tools, catalog, agent.name, agent.revoked)
+}
+
+/** An agent with new tools and removed permissions. Removed permissions of tools no longer connected are dropped. */
+function withTools(agent: Agent, tools: string[], revoked: Revoked = agent.revoked ?? {}): Agent {
+  const kept = Object.fromEntries(Object.entries(revoked).filter(([toolId, caps]) => tools.includes(toolId) && caps.length > 0))
+  const { revoked: _old, ...rest } = agent
+  return Object.keys(kept).length > 0 ? { ...rest, tools, revoked: kept } : { ...rest, tools }
+}
+
 export const usePlayground = create<PlaygroundState>()(
   persist(
     (set, get) => {
@@ -134,7 +170,7 @@ export const usePlayground = create<PlaygroundState>()(
         const ordered = catalog.tools.map((t) => t.id).filter((id) => tools.includes(id))
         commit({
           ...state.workspace,
-          agents: state.workspace.agents.map((a) => (a.id === agent.id ? { ...a, tools: ordered } : a)),
+          agents: state.workspace.agents.map((a) => (a.id === agent.id ? withTools(a, ordered) : a)),
         })
       }
 
@@ -149,22 +185,43 @@ export const usePlayground = create<PlaygroundState>()(
         disconnect: (toolId) =>
           updateActiveTools((tools) => (tools.includes(toolId) ? tools.filter((t) => t !== toolId) : null)),
 
-        applyFix: (ruleId) => {
+        applyFix: (ruleId, optionId) => {
           const state = get()
           const agent = selectActiveAgent(state)
           if (!agent) return null
-          const catalog = selectCatalog(state)
-          const plan = planDisconnectFix(agent.tools, ruleId, catalog)
-          if (!plan) return null
-          const before = evaluate(agent.tools, catalog)
+          const before = evaluateAgent(agent, selectCatalog(state))
+          const options = planFixes(before, ruleId)
+          const option = optionId ? options.find((o) => o.id === optionId) : options[0]
+          if (!option) return null
           commit(
             {
               ...state.workspace,
-              agents: state.workspace.agents.map((a) => (a.id === agent.id ? { ...a, tools: plan.after.tools } : a)),
+              agents: state.workspace.agents.map((a) =>
+                a.id === agent.id ? withTools(a, option.after.tools, option.after.revoked) : a,
+              ),
             },
-            { agentId: agent.id, ruleId, removed: plan.removed, scoreBefore: before.score, pathsBefore: before.paths.length },
+            {
+              agentId: agent.id,
+              ruleId,
+              kind: option.kind,
+              capability: option.capability,
+              tools: option.tools,
+              scoreBefore: before.score,
+              pathsBefore: before.paths.length,
+            },
           )
-          return plan.removed
+          return option
+        },
+
+        restorePermissions: (toolId) => {
+          const state = get()
+          const agent = selectActiveAgent(state)
+          if (!agent?.revoked?.[toolId]) return
+          const { [toolId]: _restored, ...revoked } = agent.revoked
+          commit({
+            ...state.workspace,
+            agents: state.workspace.agents.map((a) => (a.id === agent.id ? withTools(a, a.tools, revoked) : a)),
+          })
         },
 
         undo: () => {
@@ -242,7 +299,7 @@ export const usePlayground = create<PlaygroundState>()(
           if (!state.workspace.customTools.some((t) => t.id === toolId)) return
           commit({
             customTools: state.workspace.customTools.filter((t) => t.id !== toolId),
-            agents: state.workspace.agents.map((a) => ({ ...a, tools: a.tools.filter((t) => t !== toolId) })),
+            agents: state.workspace.agents.map((a) => withTools(a, a.tools.filter((t) => t !== toolId))),
           })
         },
 
@@ -300,9 +357,7 @@ const EMPTY: string[] = []
 export function useEvaluation(): Evaluation {
   const agent = useActiveAgent()
   const catalog = useCatalog()
-  const tools = agent?.tools ?? EMPTY
-  const name = agent?.name
-  return useMemo(() => evaluate(tools, catalog, name), [tools, catalog, name])
+  return useMemo(() => (agent ? evaluateAgent(agent, catalog) : evaluate(EMPTY, catalog)), [agent, catalog])
 }
 
 /** The engine's evaluation of every agent, for the fleet view. */
@@ -310,7 +365,7 @@ export function useFleet(): { agent: Agent; evaluation: Evaluation }[] {
   const agents = usePlayground((s) => s.workspace.agents)
   const catalog = useCatalog()
   return useMemo(
-    () => agents.map((agent) => ({ agent, evaluation: evaluate(agent.tools, catalog, agent.name) })),
+    () => agents.map((agent) => ({ agent, evaluation: evaluateAgent(agent, catalog) })),
     [agents, catalog],
   )
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { listRules } from '@/engine/adapter'
-import { formatScore, highestSeverity, SEVERITY_LABEL } from '@/engine/copy'
+import { formatScore, highestSeverity, joinNames, SEVERITY_LABEL } from '@/engine/copy'
 import { useAnimatedNumber } from '@/hooks/useAnimatedNumber'
 import { cn } from '@/lib/utils'
 import { useCatalog, useEvaluation, useLastFix } from '@/state/playground'
@@ -47,7 +47,15 @@ export function ScoreTiles() {
           note={lastFix ? `was ${lastFix.pathsBefore} before the fix` : `from ${listRules().length} rules`}
         />
         <Tile label="Tools connected" value={Math.round(toolCount)} note={`of ${catalog.tools.length} in the library`} />
-        <Tile label="Permissions revoked" value={0} note="none so far" />
+        <Tile
+          label="Permissions removed"
+          value={Object.values(evaluation.revoked).reduce((n, caps) => n + caps.length, 0)}
+          note={
+            Object.keys(evaluation.revoked).length > 0
+              ? `from ${joinNames(Object.keys(evaluation.revoked).map((id) => evaluation.names[id] ?? id))}`
+              : 'none so far'
+          }
+        />
       </dl>
       <p aria-live="polite" className="sr-only">
         {announcement}

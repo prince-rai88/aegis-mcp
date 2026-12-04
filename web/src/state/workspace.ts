@@ -4,13 +4,15 @@
  * storage, an imported file), so a bad or hostile file cannot put unknown
  * capabilities or tool IDs into the engine.
  */
-import { ALL_CAPABILITIES, BUILT_IN_TOOLS, type Capability, type ToolDef } from '@/engine/adapter'
+import { ALL_CAPABILITIES, BUILT_IN_TOOLS, type Capability, type Revoked, type ToolDef } from '@/engine/adapter'
 
 export interface Agent {
   id: string
   name: string
   /** Tool IDs, built-in or custom. */
   tools: string[]
+  /** Permissions removed from connected tools for this agent. Omitted when none. */
+  revoked?: Revoked
 }
 
 export interface Workspace {
@@ -73,6 +75,7 @@ export function sanitizeWorkspace(raw: unknown): SanitizeResult | null {
   const warnings: string[] = []
   const customTools: ToolDef[] = []
   const toolIds = new Set(builtInIds)
+  const granted = new Map<string, Capability[]>(BUILT_IN_TOOLS.map((t) => [t.id, t.capabilities]))
 
   for (const item of (Array.isArray(data.customTools) ? data.customTools : []).slice(0, MAX_ITEMS)) {
     const t = (item ?? {}) as Record<string, unknown>
@@ -87,6 +90,7 @@ export function sanitizeWorkspace(raw: unknown): SanitizeResult | null {
     if (valid.length !== caps.length) warnings.push(`Removed unknown permissions from "${name}".`)
     customTools.push({ id, name, capabilities: valid, builtIn: false })
     toolIds.add(id)
+    granted.set(id, valid)
   }
 
   const agents: Agent[] = []
@@ -103,11 +107,30 @@ export function sanitizeWorkspace(raw: unknown): SanitizeResult | null {
     const tools = Array.isArray(a.tools) ? a.tools.filter((t): t is string => typeof t === 'string') : []
     const known = [...new Set(tools.filter((t) => toolIds.has(t)))]
     if (known.length !== tools.length) warnings.push(`Removed unknown tools from "${name}".`)
-    agents.push({ id, name, tools: known })
+    const revoked = sanitizeRevoked(a.revoked, known, granted)
+    if (revoked.dropped) warnings.push(`Removed unknown entries from the removed permissions of "${name}".`)
+    agents.push(Object.keys(revoked.value).length > 0 ? { id, name, tools: known, revoked: revoked.value } : { id, name, tools: known })
     agentIds.add(id)
   }
 
   return { workspace: { agents, customTools }, warnings: [...new Set(warnings)] }
+}
+
+/** Keep removed permissions only for connected tools and permissions those tools grant. */
+function sanitizeRevoked(raw: unknown, tools: string[], granted: Map<string, Capability[]>) {
+  const value: Revoked = {}
+  if (raw === undefined) return { value, dropped: false }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { value, dropped: true }
+  let dropped = false
+  for (const [toolId, caps] of Object.entries(raw)) {
+    const list = Array.isArray(caps) ? caps : []
+    const valid = tools.includes(toolId)
+      ? [...new Set(list.filter((c): c is Capability => isCapability(c) && (granted.get(toolId) ?? []).includes(c)))]
+      : []
+    if (valid.length !== list.length || !Array.isArray(caps)) dropped = true
+    if (valid.length > 0) value[toolId] = valid
+  }
+  return { value, dropped }
 }
 
 /** The file format for sharing a workspace. Contains names and permissions only. */

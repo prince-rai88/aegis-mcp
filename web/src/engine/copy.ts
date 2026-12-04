@@ -4,7 +4,7 @@
  * engine adds later still renders, using its ID as the title and the engine's
  * own message.
  */
-import type { Severity } from './adapter'
+import { CAP_LABELS, type FixOption, type Severity } from './adapter'
 
 interface RuleCopy {
   title: string
@@ -66,4 +66,36 @@ export function formatScore(score: number): string {
 export function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? ''
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+const nameIn = (names: Record<string, string>) => (toolId: string) => names[toolId] ?? toolId
+
+/** The fix as an action, for buttons and notices: "Remove Send External from Gmail", "Disconnect Gmail". */
+export function fixAction(option: Pick<FixOption, 'kind' | 'capability' | 'tools'>, names: Record<string, string>): string {
+  const tools = joinNames(option.tools.map(nameIn(names)))
+  return option.kind === 'revoke' ? `Remove ${CAP_LABELS[option.capability]} from ${tools}` : `Disconnect ${tools}`
+}
+
+/** What else the fix means for the agent, in a sentence or two. */
+export function fixConsequence(option: FixOption, names: Record<string, string>): string {
+  const name = nameIn(names)
+  if (option.kind === 'disconnect') {
+    const what = `${option.tools.length === 1 ? 'It supplies' : 'They supply'} ${CAP_LABELS[option.capability]}. This is the fix the Aegis MCP server applies.`
+    return option.after.tools.length === 0 ? `${what} The agent is left with no tools.` : what
+  }
+  const empty = option.tools.filter((t) => !option.after.graph.edges.some((e) => e.source === `tool:${t}`))
+  const stay = `${joinNames(option.tools.map(name))} ${option.tools.length === 1 ? 'stays' : 'stay'} connected without this permission.`
+  return empty.length > 0
+    ? `${stay} ${joinNames(empty.map(name))} ${empty.length === 1 ? 'is' : 'are'} left with no permissions.`
+    : stay
+}
+
+/** Risk change in words: "Risk score 1.0 to 0, 1 other finding remains." */
+export function fixResult(option: FixOption, scoreBefore: number): string {
+  const remaining = option.after.paths.length
+  return (
+    `Risk score ${formatScore(scoreBefore)} to ${formatScore(option.after.score)}` +
+    (remaining > 0 ? `, ${remaining} other ${remaining === 1 ? 'finding remains' : 'findings remain'}` : '') +
+    '.'
+  )
 }

@@ -45,6 +45,31 @@ describe('workspace validation (local storage and imported files)', () => {
     )
   })
 
+  it('keeps removed permissions only for connected tools and permissions they grant', () => {
+    const result = sanitizeWorkspace({
+      agents: [
+        {
+          id: 'agent-a',
+          name: 'Support',
+          tools: ['gmail'],
+          revoked: { gmail: ['SEND_EXTERNAL', 'DELETE_DATA', 'NOPE'], slack: ['WRITE_PUBLIC'] },
+        },
+        { id: 'agent-b', name: 'Other', tools: ['gmail'], revoked: 'all' },
+      ],
+    })!
+    expect(result.workspace.agents[0]).toEqual({
+      id: 'agent-a',
+      name: 'Support',
+      tools: ['gmail'],
+      revoked: { gmail: ['SEND_EXTERNAL'] },
+    })
+    expect(result.workspace.agents[1]).toEqual({ id: 'agent-b', name: 'Other', tools: ['gmail'] })
+    expect(result.warnings).toEqual([
+      'Removed unknown entries from the removed permissions of "Support".',
+      'Removed unknown entries from the removed permissions of "Other".',
+    ])
+  })
+
   it('exports names and permissions only, in a versioned format that imports back', () => {
     const workspace = {
       agents: [{ id: 'agent-a', name: 'Support', tools: ['custom-crm'] }],

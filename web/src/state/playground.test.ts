@@ -21,12 +21,41 @@ describe('playground state: the open agent', () => {
     expect(state().past).toHaveLength(2)
   })
 
-  it('applies the disconnect fix and records what it changed', () => {
+  it('applies the recommended fix: removes a permission and keeps the tools', () => {
     state().connect('gmail')
     state().connect('dropbox')
-    expect(state().applyFix('exfiltration')?.sort()).toEqual(['dropbox', 'gmail'])
+    expect(state().applyFix('exfiltration')).toMatchObject({ kind: 'revoke', capability: 'SEND_EXTERNAL' })
+    expect(tools()).toEqual(['gmail', 'dropbox'])
+    expect(selectActiveAgent(state())?.revoked).toEqual({ gmail: ['SEND_EXTERNAL'], dropbox: ['SEND_EXTERNAL'] })
+    expect(state().lastFix).toMatchObject({
+      agentId: 'agent-sample',
+      ruleId: 'exfiltration',
+      kind: 'revoke',
+      capability: 'SEND_EXTERNAL',
+      tools: ['gmail', 'dropbox'],
+      scoreBefore: 1,
+      pathsBefore: 1,
+    })
+  })
+
+  it('applies a chosen fix option, such as disconnecting', () => {
+    state().connect('gmail')
+    state().connect('dropbox')
+    expect(state().applyFix('exfiltration', 'disconnect:SEND_EXTERNAL')?.tools).toEqual(['gmail', 'dropbox'])
     expect(tools()).toEqual([])
-    expect(state().lastFix).toMatchObject({ agentId: 'agent-sample', ruleId: 'exfiltration', scoreBefore: 1, pathsBefore: 1 })
+    expect(state().applyFix('exfiltration', 'no-such-option')).toBeNull()
+  })
+
+  it('restores removed permissions, and forgets them when the tool is disconnected', () => {
+    state().connect('gmail')
+    state().applyFix('exfiltration')
+    state().restorePermissions('gmail')
+    expect(selectActiveAgent(state())?.revoked).toBeUndefined()
+    state().undo()
+    expect(selectActiveAgent(state())?.revoked).toEqual({ gmail: ['SEND_EXTERNAL'] })
+    state().disconnect('gmail')
+    state().connect('gmail')
+    expect(selectActiveAgent(state())).toEqual({ id: 'agent-sample', name: 'Sample agent', tools: ['gmail'] })
   })
 
   it('does nothing for a rule that is not firing', () => {
@@ -39,7 +68,7 @@ describe('playground state: the open agent', () => {
   it('undoes fixes, connects and disconnects step by step', () => {
     state().connect('calendar')
     state().connect('slack')
-    state().applyFix('public-leak')
+    state().applyFix('public-leak', 'disconnect:WRITE_PUBLIC')
     expect(tools()).toEqual(['calendar'])
 
     state().undo()

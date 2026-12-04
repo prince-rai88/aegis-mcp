@@ -45,8 +45,16 @@ describe('Phase 2: the demo works by keyboard', () => {
     const findings = screen.getByRole('region', { name: 'Findings' })
     const card = within(findings).getByRole('article', { name: 'Data exfiltration' })
     expect(within(card).getByText('Critical')).toBeInTheDocument()
-    expect(within(card).getByText(/disconnect Gmail and Dropbox/)).toBeInTheDocument()
-    expect(within(card).getByText(/The agent is left with no tools/)).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Apply fix' })).toHaveAccessibleDescription(
+      'Recommended fix: Remove Send External from Gmail and Dropbox. Gmail and Dropbox stay connected without this permission. Risk score 1.0 to 0.0.',
+    )
+
+    // The other fixes, including the MCP server's disconnect, are one key away.
+    const others = await tabTo(user, 'Other fixes (2)')
+    await user.keyboard('{Enter}')
+    expect(others).toHaveAttribute('aria-expanded', 'true')
+    expect(within(card).getByRole('button', { name: 'Apply: Disconnect Gmail and Dropbox' })).toBeVisible()
+    expect(within(card).getByText(/The agent is left with no tools/)).toBeVisible()
 
     // Explain opens and closes from the keyboard.
     const explain = await tabTo(user, 'Explain')
@@ -54,15 +62,18 @@ describe('Phase 2: the demo works by keyboard', () => {
     expect(explain).toHaveAttribute('aria-expanded', 'true')
     expect(within(card).getByText('Example scenario')).toBeVisible()
 
-    // Apply the fix: both tools go, the score drops, focus lands on the result.
+    // Apply the recommended fix: both tools stay, the score drops, focus lands on the result.
     await tabTo(user, 'Apply fix')
     await user.keyboard('{Enter}')
     expect(liveRegion()).toHaveTextContent('Risk score 0.0. 0 attack paths.')
     const notice = within(findings).getByRole('status')
     expect(notice).toHaveFocus()
-    expect(notice).toHaveTextContent('Fixed Data exfiltration by disconnecting Gmail and Dropbox.')
+    expect(notice).toHaveTextContent('Fixed Data exfiltration by removing Send External from Gmail and Dropbox.')
     expect(screen.getByText('was 1.0 before the fix')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add Gmail' })).toBeInTheDocument()
+    const removedTile = screen.getByText('Permissions removed').parentElement!
+    expect(removedTile).toHaveTextContent('Permissions removed2from Gmail and Dropbox')
+    expect(screen.getByRole('button', { name: 'Remove Gmail' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restore Gmail permissions' })).toBeInTheDocument()
 
     // Undo from the notice restores both tools and the finding.
     await tabTo(user, /Undo fix/)

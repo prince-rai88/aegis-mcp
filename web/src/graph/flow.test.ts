@@ -91,8 +91,8 @@ describe('graph focus', () => {
     expect(emphasis(f, 'tool:calendar->cap:WRITE_DATA')).toBe('dimmed')
   })
 
-  it('previewing a fix marks what it removes and nothing else', () => {
-    const f = applyFocus(flow, { kind: 'fix', ruleId: 'exfiltration' }, evaluation)
+  it('previewing a disconnect fix marks what it removes and nothing else', () => {
+    const f = applyFocus(flow, { kind: 'fix', ruleId: 'exfiltration', optionId: 'disconnect:SEND_EXTERNAL' }, evaluation)
     // Exfiltration's sink is SEND_EXTERNAL: gmail and slack supply it.
     expect(emphasis(f, 'tool:gmail')).toBe('removing')
     expect(emphasis(f, 'tool:slack')).toBe('removing')
@@ -101,6 +101,17 @@ describe('graph focus', () => {
     expect(emphasis(f, 'tool:calendar')).toBe('normal')
     expect(emphasis(f, 'cap:READ_PRIVATE_DATA')).toBe('normal')
     expect(emphasis(f, 'tool:gmail->cap:READ_PRIVATE_DATA')).toBe('removing')
+  })
+
+  it('previewing a permission fix marks only the grants it removes', () => {
+    const f = applyFocus(flow, { kind: 'fix', ruleId: 'exfiltration', optionId: 'revoke:SEND_EXTERNAL' }, evaluation)
+    expect(emphasis(f, 'tool:gmail')).toBe('normal')
+    expect(emphasis(f, 'tool:slack')).toBe('normal')
+    expect(emphasis(f, 'tool:gmail->cap:SEND_EXTERNAL')).toBe('removing')
+    expect(emphasis(f, 'tool:slack->cap:SEND_EXTERNAL')).toBe('removing')
+    expect(emphasis(f, 'cap:SEND_EXTERNAL')).toBe('removing')
+    expect(emphasis(f, 'tool:slack->cap:WRITE_PUBLIC')).toBe('normal')
+    expect(emphasis(f, 'tool:gmail->cap:READ_PRIVATE_DATA')).toBe('normal')
   })
 
   it('ignores a focus on a finding that is not firing', () => {
@@ -112,8 +123,12 @@ describe('graph focus', () => {
     expect(describeFocus({ kind: 'node', id: 'cap:WRITE_PUBLIC' }, evaluation)).toBe(
       'Write Public comes from Slack. Part of: Public leak.',
     )
-    expect(describeFocus({ kind: 'fix', ruleId: 'exfiltration' }, evaluation)).toBe(
+    expect(describeFocus({ kind: 'fix', ruleId: 'exfiltration', optionId: 'disconnect:SEND_EXTERNAL' }, evaluation)).toBe(
       'The fix would disconnect Gmail and Slack (shown dashed).',
+    )
+    // Without an option, the recommended fix: it clears both findings and keeps every tool.
+    expect(describeFocus({ kind: 'fix', ruleId: 'exfiltration' }, evaluation)).toBe(
+      'The fix would remove Read Private Data from Gmail, Calendar and Postgres (shown dashed).',
     )
     expect(describeFocus(null, evaluation)).toBeNull()
   })

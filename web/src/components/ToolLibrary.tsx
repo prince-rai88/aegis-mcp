@@ -12,6 +12,8 @@ function ToolCard({ tool, evaluation }: { tool: ToolDef; evaluation: Evaluation 
   const connected = evaluation.tools.includes(toolId)
   const connect = usePlayground((s) => s.connect)
   const disconnect = usePlayground((s) => s.disconnect)
+  const restorePermissions = usePlayground((s) => s.restorePermissions)
+  const revoked = evaluation.revoked[toolId] ?? []
   const name = tool.name
   const nameId = `tool-${toolId}-name`
 
@@ -44,6 +46,17 @@ function ToolCard({ tool, evaluation }: { tool: ToolDef; evaluation: Evaluation 
       </div>
       <ul aria-label={`${name} permissions`} className="mt-2 flex flex-wrap gap-1.5">
         {tool.capabilities.map((cap) => {
+          if (revoked.includes(cap)) {
+            return (
+              <li
+                key={cap}
+                className="inline-flex items-center rounded-md border border-dashed border-border-strong px-1.5 py-0.5 text-xs text-muted-foreground line-through"
+              >
+                {CAP_LABELS[cap]}
+                <span className="sr-only"> (removed for this agent)</span>
+              </li>
+            )
+          }
           const severity = connected ? edgeSeverity(evaluation, toolId, cap) : null
           return (
             <li
@@ -60,6 +73,20 @@ function ToolCard({ tool, evaluation }: { tool: ToolDef; evaluation: Evaluation 
           )
         })}
       </ul>
+      {revoked.length > 0 && (
+        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <span>Removed for this agent</span>
+          <Button
+            size="xs"
+            variant="link"
+            className="ml-auto h-auto px-0"
+            aria-label={`Restore ${name} permissions`}
+            onClick={() => restorePermissions(toolId)}
+          >
+            Restore
+          </Button>
+        </div>
+      )}
     </li>
   )
 }

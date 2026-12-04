@@ -11,12 +11,12 @@ import dagre from '@dagrejs/dagre'
 import type { Edge, Node } from '@xyflow/react'
 import {
   CAP_LABELS,
-  planDisconnectFix,
+  planFixes,
   type Capability,
   type Evaluation,
   type Severity,
 } from '@/engine/adapter'
-import { highestSeverity, joinNames, ruleTitle } from '@/engine/copy'
+import { fixAction, highestSeverity, joinNames, ruleTitle } from '@/engine/copy'
 import { edgeSeverity, pathsUsing } from '@/engine/derive'
 import type { GraphFocus } from '@/state/playground'
 
@@ -122,19 +122,26 @@ export function buildFlow(evaluation: Evaluation): Flow {
   return { nodes, edges }
 }
 
+/** The fix option a focus previews: the one named, or the recommended one. */
+function focusedFix(focus: Extract<GraphFocus, { kind: 'fix' }>, evaluation: Evaluation) {
+  const options = planFixes(evaluation, focus.ruleId)
+  return focus.optionId ? options.find((o) => o.id === focus.optionId) : options[0]
+}
+
 /** Node and edge IDs that a focus emphasises (or, for a fix, removes). */
 function focusSets(flow: Flow, focus: GraphFocus, evaluation: Evaluation) {
   const nodeIds = new Set<string>()
+  const edgeIds = new Set<string>()
 
   if (focus.kind === 'node') {
-    if (focus.id === 'agent') return { mode: 'active' as const, nodeIds: new Set(flow.nodes.map((n) => n.id)) }
+    if (focus.id === 'agent') return { mode: 'active' as const, nodeIds: new Set(flow.nodes.map((n) => n.id)), edgeIds }
     nodeIds.add(focus.id)
     for (const e of flow.edges) {
       if (e.source === focus.id) nodeIds.add(e.target)
       if (e.target === focus.id) nodeIds.add(e.source)
     }
     nodeIds.add('agent')
-    return { mode: 'active' as const, nodeIds }
+    return { mode: 'active' as const, nodeIds, edgeIds }
   }
 
   if (focus.kind === 'path') {
@@ -144,16 +151,20 @@ function focusSets(flow: Flow, focus: GraphFocus, evaluation: Evaluation) {
     nodeIds.add(`cap:${path.source}`)
     nodeIds.add(`cap:${path.sink}`)
     for (const toolId of path.viaTools) nodeIds.add(`tool:${toolId}`)
-    return { mode: 'active' as const, nodeIds }
+    return { mode: 'active' as const, nodeIds, edgeIds }
   }
 
-  const plan = planDisconnectFix(evaluation.tools, focus.ruleId, evaluation.catalog)
-  if (!plan) return null
-  for (const toolId of plan.removed) nodeIds.add(`tool:${toolId}`)
-  for (const cap of evaluation.capabilities) {
-    if (!plan.after.capabilities.includes(cap)) nodeIds.add(`cap:${cap}`)
+  const option = focusedFix(focus, evaluation)
+  if (!option) return null
+  if (option.kind === 'disconnect') {
+    for (const toolId of option.tools) nodeIds.add(`tool:${toolId}`)
+  } else {
+    for (const toolId of option.tools) edgeIds.add(`tool:${toolId}->cap:${option.capability}`)
   }
-  return { mode: 'removing' as const, nodeIds }
+  for (const cap of evaluation.capabilities) {
+    if (!option.after.capabilities.includes(cap)) nodeIds.add(`cap:${cap}`)
+  }
+  return { mode: 'removing' as const, nodeIds, edgeIds }
 }
 
 /** Apply a focus: emphasise what it covers and dim the rest, or mark what a fix removes. */
@@ -165,7 +176,7 @@ export function applyFocus(flow: Flow, focus: GraphFocus | null, evaluation: Eva
     return {
       nodes: flow.nodes.map((n) => ({ ...n, data: { ...n.data, emphasis: sets.nodeIds.has(n.id) ? 'removing' : 'normal' } })),
       edges: flow.edges.map((e) => {
-        const removing = sets.nodeIds.has(e.source) || sets.nodeIds.has(e.target)
+        const removing = sets.edgeIds.has(e.id) || sets.nodeIds.has(e.source) || sets.nodeIds.has(e.target)
         return { ...e, data: { ...e.data!, emphasis: removing ? 'removing' : 'normal' } }
       }),
     }
@@ -211,6 +222,8 @@ export function describeFocus(focus: GraphFocus | null, evaluation: Evaluation):
   if (focus.kind === 'path') {
     return `${ruleTitle(path.ruleId)}: ${CAP_LABELS[path.source as Capability]} and ${CAP_LABELS[path.sink as Capability]} through ${joinNames(path.viaTools.map(name))}.`
   }
-  const plan = planDisconnectFix(evaluation.tools, focus.ruleId, evaluation.catalog)
-  return plan ? `The fix would disconnect ${joinNames(plan.removed.map(name))} (shown dashed).` : null
+  const option = focusedFix(focus, evaluation)
+  if (!option) return null
+  const action = fixAction(option, evaluation.names)
+  return `The fix would ${action.charAt(0).toLowerCase()}${action.slice(1)} (shown dashed).`
 }

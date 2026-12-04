@@ -51,7 +51,15 @@ describe('capability graph (rendered)', () => {
     expect(within(caption()).getByText(/^Public leak: Read Private Data and Write Public through/)).toBeInTheDocument()
     expect(document.querySelector('[data-id="cap:SEND_EXTERNAL"] .opacity-25')).not.toBeNull()
 
+    // The recommended fix keeps every tool and removes one permission.
     fireEvent.mouseEnter(within(card).getByRole('button', { name: 'Apply fix' }))
+    expect(
+      within(caption()).getByText('The fix would remove Read Private Data from Gmail and Calendar (shown dashed).'),
+    ).toBeInTheDocument()
+    expect(document.querySelector('[data-id="tool:slack"]')).not.toHaveTextContent('Removed by fix')
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Other fixes (2)' }))
+    fireEvent.mouseEnter(within(card).getByRole('button', { name: 'Apply: Disconnect Slack' }))
     expect(within(caption()).getByText('The fix would disconnect Slack (shown dashed).')).toBeInTheDocument()
     expect(document.querySelector('[data-id="tool:slack"]')).toHaveTextContent('Removed by fix')
 
