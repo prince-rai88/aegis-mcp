@@ -326,7 +326,7 @@ Built by the people in this repository's [commit history](https://github.com/shr
 
 - Shreyas ([@shreyascode11](https://github.com/shreyascode11))
 - Prince Rai ([@prince-rai88](https://github.com/prince-rai88))
-- [@itsTulsi](https://github.com/itsTulsi)
+- Tulsi ([@itsTulsi](https://github.com/itsTulsi))
 - Rajdeep Shaw ([@rajdeep-pixel](https://github.com/rajdeep-pixel))
 
 ---
