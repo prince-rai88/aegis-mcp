@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportWorkspace, sanitizeWorkspace } from './workspace'
+import { exportWorkspace, readWorkspaceFile, sanitizeWorkspace } from './workspace'
 
 describe('workspace validation (local storage and imported files)', () => {
   it('rejects things that are not a workspace', () => {
@@ -78,5 +78,25 @@ describe('workspace validation (local storage and imported files)', () => {
     const file = exportWorkspace(workspace)
     expect(file).toMatchObject({ format: 'aegis-workspace', version: 1 })
     expect(sanitizeWorkspace(JSON.parse(JSON.stringify(file)))?.workspace).toEqual(workspace)
+  })
+})
+
+describe('workspace files', () => {
+  const file = (extra: object) =>
+    JSON.stringify({ format: 'aegis-workspace', version: 1, agents: [{ id: 'agent-a', name: 'A', tools: ['gmail'] }], customTools: [], ...extra })
+
+  it('reads a file exported by Aegis', () => {
+    expect(readWorkspaceFile(file({}))).toEqual({
+      ok: true,
+      workspace: { agents: [{ id: 'agent-a', name: 'A', tools: ['gmail'] }], customTools: [] },
+      warnings: [],
+    })
+  })
+
+  it('says why it cannot read other files', () => {
+    expect(readWorkspaceFile('nope')).toMatchObject({ ok: false, error: expect.stringContaining('not valid JSON') })
+    expect(readWorkspaceFile('{"mcpServers": {}}')).toMatchObject({ ok: false, error: expect.stringContaining('Import MCP config') })
+    expect(readWorkspaceFile('{"agents": []}')).toMatchObject({ ok: false, error: expect.stringContaining('not an Aegis workspace') })
+    expect(readWorkspaceFile(file({ version: 2 }))).toMatchObject({ ok: false, error: expect.stringContaining('newer version') })
   })
 })

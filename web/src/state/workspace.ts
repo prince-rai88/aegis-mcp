@@ -153,3 +153,28 @@ export function exampleAgents(): Agent[] {
     { id: newId('agent'), name: 'Scheduling helper (example)', tools: ['calendar'] },
   ]
 }
+
+export type WorkspaceFileResult = { ok: true; workspace: Workspace; warnings: string[] } | { ok: false; error: string }
+
+/** Read a workspace file someone exported. Everything in it is checked by sanitizeWorkspace. */
+export function readWorkspaceFile(text: string): WorkspaceFileResult {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return { ok: false, error: 'This is not valid JSON, so it is not an Aegis workspace file.' }
+  }
+  const record = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>
+  if ('mcpServers' in record || 'servers' in record) {
+    return { ok: false, error: 'This looks like an MCP config, not a workspace file. Use Import MCP config to add it as an agent.' }
+  }
+  if (record.format !== WORKSPACE_FORMAT) {
+    return { ok: false, error: 'This is not an Aegis workspace file. Export one from the Agents page first.' }
+  }
+  if (typeof record.version !== 'number' || record.version > WORKSPACE_VERSION) {
+    return { ok: false, error: 'This file was made by a newer version of Aegis, so it cannot be read here.' }
+  }
+  const result = sanitizeWorkspace(record)
+  if (!result) return { ok: false, error: 'This workspace file has no agents or custom tools.' }
+  return { ok: true, ...result }
+}

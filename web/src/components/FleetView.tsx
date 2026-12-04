@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { useFleet, usePlayground, type Agent } from '@/state/playground'
 import { MAX_NAME_LENGTH } from '@/state/workspace'
 import { ImportConfig } from './ImportConfig'
+import { WorkspaceFile } from './WorkspaceFile'
 import { SeverityIcon } from './severity'
 import { severityText } from './severity-styles'
 
@@ -219,6 +220,8 @@ export function FleetView() {
           </table>
         </div>
       )}
+
+      <WorkspaceFile />
     </div>
   )
 }

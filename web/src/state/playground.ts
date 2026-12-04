@@ -353,10 +353,7 @@ export const usePlayground = create<PlaygroundState>()(
 
         replaceWorkspace: (workspace) => {
           const first = workspace.agents[0]
-          commit(workspace, null, {
-            view: workspace.agents.length === 1 && first ? 'agent' : 'fleet',
-            activeAgentId: first?.id ?? '',
-          })
+          commit(workspace, null, { view: 'fleet', activeAgentId: first?.id ?? '' })
         },
 
         setPinned: (pinned) => set({ pinned }),
