@@ -72,7 +72,9 @@ export function ToolLibrary() {
       <h2 id="tools-title" className="font-display text-lg font-semibold">
         Tools
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">Add tools to the sample agent. Nothing real is connected.</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Add the tools this agent can use. Nothing real is connected.
+      </p>
       <ul className="mt-3 grid gap-2">
         {catalog.tools.map((tool) => (
           <ToolCard key={tool.id} tool={tool} evaluation={evaluation} />

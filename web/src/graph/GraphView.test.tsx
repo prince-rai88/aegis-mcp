@@ -24,7 +24,7 @@ describe('capability graph (rendered)', () => {
       .graph.edges.filter((e) => e.danger)
       .map((e) => `${e.source}->${e.target}`)
       .sort()
-    expect(await screen.findByText('Sample agent')).toBeInTheDocument()
+    expect(await screen.findByText('Sample agent', { selector: '.react-flow__node *' })).toBeInTheDocument()
     expect(renderedEdges('.react-flow__edge.aegis-edge--danger').sort()).toEqual(expected)
     expect(renderedEdges('.react-flow__edge.aegis-edge').length).toBe(evaluate(['calendar', 'slack', 'postgres']).graph.edges.length)
   })
