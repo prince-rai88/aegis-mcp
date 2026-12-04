@@ -1,0 +1,81 @@
+import { Check } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { CAP_LABELS, listTools, toolCapabilities, toolLabel, type Evaluation } from '@/engine/adapter'
+import { edgeSeverity } from '@/engine/derive'
+import { cn } from '@/lib/utils'
+import { useEvaluation, usePlayground } from '@/state/playground'
+import { SeverityIcon } from './severity'
+import { severityBorder, severityText } from './severity-styles'
+
+function ToolCard({ toolId, evaluation }: { toolId: string; evaluation: Evaluation }) {
+  const connected = evaluation.tools.includes(toolId)
+  const connect = usePlayground((s) => s.connect)
+  const disconnect = usePlayground((s) => s.disconnect)
+  const name = toolLabel(toolId)
+  const nameId = `tool-${toolId}-name`
+
+  return (
+    <li
+      aria-labelledby={nameId}
+      className={cn('min-w-0 rounded-lg border bg-card p-3', connected && 'border-border-strong')}
+    >
+      <div className="flex items-center gap-2">
+        <div className="min-w-0">
+          <h3 id={nameId} className="font-medium">
+            {name}
+          </h3>
+          {connected && (
+            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <Check aria-hidden="true" className="size-3.5" />
+              Connected
+            </p>
+          )}
+        </div>
+        <Button
+          size="sm"
+          variant={connected ? 'outline' : 'default'}
+          className="ml-auto shrink-0"
+          aria-label={connected ? `Remove ${name}` : `Add ${name}`}
+          onClick={() => (connected ? disconnect(toolId) : connect(toolId))}
+        >
+          {connected ? 'Remove' : 'Add'}
+        </Button>
+      </div>
+      <ul aria-label={`${name} permissions`} className="mt-2 flex flex-wrap gap-1.5">
+        {toolCapabilities(toolId).map((cap) => {
+          const severity = connected ? edgeSeverity(evaluation, toolId, cap) : null
+          return (
+            <li
+              key={cap}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs',
+                severity ? cn('border', severityBorder[severity], severityText[severity]) : 'bg-muted text-muted-foreground',
+              )}
+            >
+              {severity && <SeverityIcon severity={severity} className="size-3" />}
+              {CAP_LABELS[cap]}
+              {severity && <span className="sr-only"> (part of an attack path)</span>}
+            </li>
+          )
+        })}
+      </ul>
+    </li>
+  )
+}
+
+export function ToolLibrary() {
+  const evaluation = useEvaluation()
+  return (
+    <section aria-labelledby="tools-title">
+      <h2 id="tools-title" className="font-display text-lg font-semibold">
+        Tools
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">Add tools to the sample agent. Nothing real is connected.</p>
+      <ul className="mt-3 grid gap-2">
+        {listTools().map((toolId) => (
+          <ToolCard key={toolId} toolId={toolId} evaluation={evaluation} />
+        ))}
+      </ul>
+    </section>
+  )
+}

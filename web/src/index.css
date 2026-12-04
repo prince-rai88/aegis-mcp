@@ -65,6 +65,38 @@
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/*
+ * Spec §6 layout. Below 900px: one column, findings first, then tools, then
+ * the graph. From 1200px: tools 260px | graph | findings 340px.
+ * DOM order is tools, graph, findings, so keyboard order follows the
+ * act-then-review flow on desktop.
+ */
+@layer components {
+  .playground-grid {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'findings' 'tools' 'graph';
+  }
+
+  @media (min-width: 900px) {
+    .playground-grid {
+      grid-template-columns: 260px minmax(0, 1fr);
+      grid-template-areas:
+        'tools findings'
+        'tools graph';
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .playground-grid {
+      grid-template-columns: 260px minmax(0, 1fr) 340px;
+      grid-template-areas: 'tools graph findings';
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

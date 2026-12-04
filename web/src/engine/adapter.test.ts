@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluate, isKnownTool, listRules, listTools, toolCapabilities } from './adapter'
+import { AGENT_LABEL, evaluate, isKnownTool, listRules, listTools, planDisconnectFix, toolCapabilities } from './adapter'
 
 // AEGIS_UI_SPEC.md §2, run against the real engine.
 const EXPECTED: { tools: string[]; score: number; rules: string[] }[] = [
@@ -33,7 +33,23 @@ describe('engine adapter: behaviour', () => {
   })
 
   it('returns an empty result for no tools', () => {
-    expect(evaluate([])).toEqual({ tools: [], capabilities: [], sources: {}, paths: [], score: 0 })
+    expect(evaluate([])).toEqual({
+      tools: [],
+      capabilities: [],
+      sources: {},
+      paths: [],
+      score: 0,
+      graph: { nodes: [{ id: 'agent', type: 'agent', label: AGENT_LABEL }], edges: [] },
+    })
+  })
+
+  it("passes through the engine's danger flags on graph edges", () => {
+    const { edges } = evaluate(['gmail', 'dropbox']).graph
+    const danger = (source: string, target: string) => edges.find((e) => e.source === source && e.target === target)?.danger
+    expect(danger('tool:gmail', 'cap:READ_PRIVATE_DATA')).toBe(true)
+    expect(danger('tool:gmail', 'cap:SEND_EXTERNAL')).toBe(true)
+    expect(danger('tool:dropbox', 'cap:SEND_EXTERNAL')).toBe(true)
+    expect(danger('tool:dropbox', 'cap:WRITE_DATA')).toBe(false)
   })
 
   it('names the tools that supply each side of a path', () => {
@@ -63,5 +79,41 @@ describe('engine adapter: behaviour', () => {
     expect(isKnownTool('toString')).toBe(false)
     expect(() => evaluate(['gmail', 'nope'])).toThrow(/Unknown tool: nope/)
     expect(ruleIds(['slack'])).toEqual([])
+  })
+})
+
+describe('engine adapter: disconnect fix (same choice as apply_policy_fix)', () => {
+  it('gmail + dropbox, exfiltration: disconnects both and leaves no tools', () => {
+    const plan = planDisconnectFix(['gmail', 'dropbox'], 'exfiltration')
+    expect(plan?.sink).toBe('SEND_EXTERNAL')
+    expect(plan?.removed.sort()).toEqual(['dropbox', 'gmail'])
+    expect(plan?.after.tools).toEqual([])
+    expect(plan?.after.score).toBe(0)
+  })
+
+  it('calendar + slack, exfiltration: disconnects slack, which also clears public-leak', () => {
+    const plan = planDisconnectFix(['calendar', 'slack'], 'exfiltration')
+    expect(plan?.removed).toEqual(['slack'])
+    expect(plan?.after.tools).toEqual(['calendar'])
+    expect(plan?.after.paths).toEqual([])
+  })
+
+  it('postgres + filesystem, destructive: disconnects filesystem (the EXECUTE supplier)', () => {
+    const plan = planDisconnectFix(['postgres', 'filesystem'], 'destructive')
+    expect(plan?.removed).toEqual(['filesystem'])
+    expect(plan?.after.tools).toEqual(['postgres'])
+    expect(plan?.after.score).toBe(0)
+  })
+
+  it('gmail + slack + calendar, public-leak: score stays capped at 1 because exfiltration remains', () => {
+    const plan = planDisconnectFix(['gmail', 'slack', 'calendar'], 'public-leak')
+    expect(plan?.removed).toEqual(['slack'])
+    expect(plan?.after.paths.map((p) => p.ruleId)).toEqual(['exfiltration'])
+    expect(plan?.after.score).toBe(1)
+  })
+
+  it('returns null for a rule that is not firing', () => {
+    expect(planDisconnectFix(['slack'], 'exfiltration')).toBeNull()
+    expect(planDisconnectFix(['gmail'], 'no-such-rule')).toBeNull()
   })
 })
