@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react'
 import { Download, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { downloadJson } from '@/lib/download'
 import { usePlayground } from '@/state/playground'
 import { exportWorkspace, readWorkspaceFile, type Workspace } from '@/state/workspace'
 
@@ -17,15 +18,8 @@ export function WorkspaceFile() {
   const fileInput = useRef<HTMLInputElement>(null)
   const id = useId()
 
-  const download = () => {
-    const blob = new Blob([JSON.stringify(exportWorkspace(workspace), null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `aegis-workspace-${new Date().toISOString().slice(0, 10)}.json`
-    link.click()
-    URL.revokeObjectURL(url)
-  }
+  const download = () =>
+    downloadJson(exportWorkspace(workspace), `aegis-workspace-${new Date().toISOString().slice(0, 10)}.json`)
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]

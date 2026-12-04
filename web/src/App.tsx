@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { LayoutList, Moon, ShieldHalf, Sun, Undo2 } from 'lucide-react'
+import { readShareHash } from '@/share/link'
+import { LayoutList, Moon, ShieldHalf, Sun, Undo2, X } from 'lucide-react'
 import { ActivityTimeline } from '@/components/ActivityTimeline'
 import { AgentHeader } from '@/components/AgentHeader'
 import { FindingsPanel } from '@/components/FindingsPanel'
@@ -51,6 +52,34 @@ function AgentView({ agent }: { agent: Agent }) {
   )
 }
 
+/** Open a share link once, then take it out of the address bar so a reload does not open it again. */
+function useShareLink() {
+  const openShared = usePlayground((s) => s.openShared)
+  useEffect(() => {
+    const shared = readShareHash(window.location.hash)
+    if (!shared) return
+    history.replaceState(null, '', window.location.pathname + window.location.search)
+    openShared(shared.tools, shared.revoked, shared.ignored)
+  }, [openShared])
+}
+
+function Notice() {
+  const notice = usePlayground((s) => s.notice)
+  const dismissNotice = usePlayground((s) => s.dismissNotice)
+  return (
+    <div role="status" className={notice ? 'flex items-start gap-3 rounded-xl border border-border-strong bg-card p-3 text-sm' : 'sr-only'}>
+      {notice && (
+        <>
+          <p className="flex-1">{notice}</p>
+          <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={dismissNotice}>
+            <X aria-hidden="true" />
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function App() {
   const undo = usePlayground((s) => s.undo)
   const canUndo = usePlayground((s) => s.past.length > 0)
@@ -58,6 +87,7 @@ export default function App() {
   const showFleet = usePlayground((s) => s.showFleet)
   const agent = useActiveAgent()
   const showingFleet = view === 'fleet' || !agent
+  useShareLink()
 
   // Ctrl+Z / Cmd+Z undoes the last change, except while typing in a field.
   useEffect(() => {
@@ -99,6 +129,7 @@ export default function App() {
       </header>
 
       <main className="mx-auto grid max-w-360 gap-6 px-4 py-6 sm:px-6">
+        <Notice />
         {showingFleet ? <FleetView /> : <AgentView agent={agent} />}
       </main>
     </div>

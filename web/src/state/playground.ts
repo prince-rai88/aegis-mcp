@@ -120,6 +120,11 @@ interface PlaygroundState extends Snapshot {
   applyFix: (ruleId: string, optionId?: string) => FixOption | null
   /** Give a connected tool back the permissions removed from it. */
   restorePermissions: (toolId: string) => void
+  /** Open an agent from a share link as a new agent. */
+  openShared: (tools: string[], revoked: Revoked, ignored: number) => void
+  /** A message for the user that is not tied to one panel, such as what happened to a share link. */
+  notice: string | null
+  dismissNotice: () => void
   /** Replace the open agent's tools with a ready-made scenario. */
   loadScenario: (scenarioId: string) => void
   undo: () => void
@@ -148,7 +153,7 @@ interface PlaygroundState extends Snapshot {
 
 type Data = Pick<
   PlaygroundState,
-  'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview' | 'graphShows' | 'activity'
+  'workspace' | 'lastFix' | 'activeAgentId' | 'view' | 'past' | 'pinned' | 'preview' | 'graphShows' | 'activity' | 'notice'
 >
 
 const initialData = (): Data => ({
@@ -161,6 +166,7 @@ const initialData = (): Data => ({
   preview: null,
   graphShows: 'after',
   activity: [],
+  notice: null,
 })
 
 let activityId = 0
@@ -264,6 +270,26 @@ export const usePlayground = create<PlaygroundState>()(
             (tools) => (tools.includes(toolId) ? tools.filter((t) => t !== toolId) : null),
             `Disconnected ${toolName(toolId)}`,
           ),
+
+        openShared: (tools, revoked, ignored) => {
+          const state = get()
+          const id = newId('agent')
+          const known = selectCatalog(state).tools.map((t) => t.id).filter((t) => tools.includes(t))
+          commit(
+            { ...state.workspace, agents: [...state.workspace.agents, withTools({ id, name: 'Shared agent', tools: [] }, known, revoked)] },
+            null,
+            {
+              activeAgentId: id,
+              view: 'agent',
+              notice:
+                'Opened a shared agent from a link.' +
+                (ignored > 0 ? ` Ignored ${ignored} unknown ${ignored === 1 ? 'entry' : 'entries'} in the link.` : ''),
+            },
+            { agentId: id, text: 'Opened from a share link' },
+          )
+        },
+
+        dismissNotice: () => set({ notice: null }),
 
         loadScenario: (scenarioId) => {
           const scenario = SCENARIOS.find((s) => s.id === scenarioId)

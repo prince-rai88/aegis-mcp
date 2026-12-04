@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePlayground, type Agent } from '@/state/playground'
 import { MAX_NAME_LENGTH } from '@/state/workspace'
+import { AgentActions } from './AgentActions'
 import { ScenarioPicker } from './ScenarioPicker'
 
 export function AgentHeader({ agent }: { agent: Agent }) {
@@ -73,6 +74,7 @@ export function AgentHeader({ agent }: { agent: Agent }) {
             </Button>
           </div>
         )}
+        <AgentActions agent={agent} />
       </div>
       <ScenarioPicker />
     </div>
