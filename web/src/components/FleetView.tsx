@@ -1,11 +1,12 @@
 import { useId, useState, type FormEvent } from 'react'
-import { Plus } from 'lucide-react'
+import { FileJson, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { listRules, type Evaluation, type Severity } from '@/engine/adapter'
 import { formatScore, highestSeverity, joinNames, SEVERITY_LABEL } from '@/engine/copy'
 import { cn } from '@/lib/utils'
 import { useFleet, usePlayground, type Agent } from '@/state/playground'
 import { MAX_NAME_LENGTH } from '@/state/workspace'
+import { ImportConfig } from './ImportConfig'
 import { SeverityIcon } from './severity'
 import { severityText } from './severity-styles'
 
@@ -84,7 +85,12 @@ export function FleetView() {
   const fleet = useFleet()
   const openAgent = usePlayground((s) => s.openAgent)
   const loadExamples = usePlayground((s) => s.loadExamples)
-  const [creating, setCreating] = useState(false)
+  const [form, setForm] = useState<'create' | 'import' | null>(null)
+  /** Close a form and put focus back on the button that opened it. */
+  const closeForm = (buttonId: string) => {
+    setForm(null)
+    requestAnimationFrame(() => document.getElementById(buttonId)?.focus())
+  }
 
   const rows = [...fleet].sort(byRisk)
   const withCritical = fleet.filter(({ evaluation }) => evaluation.paths.some((p) => p.severity === 'critical')).length
@@ -108,14 +114,19 @@ export function FleetView() {
               Load example agents
             </Button>
           )}
-          <Button size="sm" onClick={() => setCreating(true)} disabled={creating}>
+          <Button id="fleet-import" variant="outline" size="sm" onClick={() => setForm('import')} disabled={form === 'import'}>
+            <FileJson aria-hidden="true" />
+            Import MCP config
+          </Button>
+          <Button id="fleet-create" size="sm" onClick={() => setForm('create')} disabled={form === 'create'}>
             <Plus aria-hidden="true" />
             New agent
           </Button>
         </div>
       </div>
 
-      {creating && <NewAgentForm onDone={() => setCreating(false)} />}
+      {form === 'create' && <NewAgentForm onDone={() => closeForm('fleet-create')} />}
+      {form === 'import' && <ImportConfig onDone={() => closeForm('fleet-import')} />}
 
       <section aria-label="Fleet summary">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">

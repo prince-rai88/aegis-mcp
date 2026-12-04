@@ -27,6 +27,7 @@ import {
   cleanName,
   defaultWorkspace,
   exampleAgents,
+  newCustomToolId,
   newId,
   sanitizeWorkspace,
   type Agent,
@@ -58,6 +59,15 @@ export type GraphFocus =
   | { kind: 'fix'; ruleId: string; optionId?: string }
 
 export type View = 'fleet' | 'agent'
+
+/** One server from an imported MCP config, as the user confirmed it. */
+export interface ImportedTool {
+  name: string
+  /** The built-in tool to use, or null to create a custom tool. */
+  builtIn: string | null
+  /** Permissions for a custom tool. */
+  capabilities: Capability[]
+}
 
 interface Snapshot {
   workspace: Workspace
@@ -91,6 +101,8 @@ interface PlaygroundState extends Snapshot {
   renameAgent: (agentId: string, name: string) => void
   deleteAgent: (agentId: string) => void
   loadExamples: () => void
+  /** Create an agent from imported servers, in one undo step: built-in tools by ID, the rest as new custom tools. */
+  importAgent: (name: string, tools: ImportedTool[]) => string | null
 
   /** Add a custom tool, or update one with the same ID. */
   saveCustomTool: (tool: ToolDef) => void
@@ -278,6 +290,42 @@ export const usePlayground = create<PlaygroundState>()(
         loadExamples: () => {
           const state = get()
           commit({ ...state.workspace, agents: [...state.workspace.agents, ...exampleAgents()] }, null, { view: 'fleet' })
+        },
+
+        importAgent: (name, imported) => {
+          const clean = cleanName(name)
+          if (!clean) return null
+          const state = get()
+          const catalog = selectCatalog(state)
+          const taken = new Set(catalog.tools.map((t) => t.name.toLowerCase()))
+          const uniqueName = (base: string) => {
+            let candidate = base
+            for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${base} (${n})`
+            taken.add(candidate.toLowerCase())
+            return candidate
+          }
+          const customTools: ToolDef[] = []
+          const toolIds: string[] = []
+          for (const tool of imported) {
+            if (tool.builtIn && builtInIds.has(tool.builtIn)) {
+              toolIds.push(tool.builtIn)
+              continue
+            }
+            const toolName = cleanName(tool.name)
+            if (!toolName) continue
+            const id = newCustomToolId(toolName)
+            customTools.push({ id, name: uniqueName(toolName), capabilities: [...new Set(tool.capabilities)], builtIn: false })
+            toolIds.push(id)
+          }
+          const agentId = newId('agent')
+          const all = [...state.workspace.customTools, ...customTools]
+          const ordered = makeCatalog(all).tools.map((t) => t.id).filter((id) => toolIds.includes(id))
+          commit(
+            { customTools: all, agents: [...state.workspace.agents, { id: agentId, name: clean, tools: ordered }] },
+            null,
+            { activeAgentId: agentId, view: 'agent' },
+          )
+          return agentId
         },
 
         saveCustomTool: (tool) => {
