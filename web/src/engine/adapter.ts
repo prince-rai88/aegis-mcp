@@ -18,6 +18,7 @@ import {
   TOOL_REGISTRY,
   capabilitiesOf,
   capabilitySourcesOf,
+  withoutPermissions,
   type Capability,
   type ToolRegistry,
 } from '@engine/capability'
@@ -102,7 +103,7 @@ export interface FixPlan {
   ruleId: string
   /** The rule's riskier capability, which the fix removes. */
   sink: Capability
-  /** Tools the fix disconnects (the same choice apply_policy_fix makes). */
+  /** Tools the fix disconnects (the same choice as apply_policy_fix by default). */
   removed: string[]
   /** The agent after the fix. */
   after: Evaluation
@@ -113,7 +114,7 @@ export type FixKind = 'revoke' | 'disconnect'
 /**
  * One way to clear a finding. `revoke` keeps the tools and removes one
  * permission from them; `disconnect` removes the tools that supply the rule's
- * sink (the same choice the MCP server's apply_policy_fix makes).
+ * sink (apply_policy_fix's default). The MCP server can apply both kinds.
  */
 export interface FixOption {
   id: string
@@ -159,11 +160,7 @@ function cleanRevoked(tools: readonly string[], revoked: Revoked, catalog: Catal
 
 /** The catalog's registry with each tool's removed permissions taken out: what the engine sees. */
 function effectiveRegistry(catalog: Catalog, revoked: Revoked): ToolRegistry {
-  const registry: ToolRegistry = { ...catalog.registry }
-  for (const [toolId, caps] of Object.entries(revoked)) {
-    registry[toolId] = (registry[toolId] ?? []).filter((cap) => !caps.includes(cap))
-  }
-  return registry
+  return withoutPermissions(catalog.registry, revoked)
 }
 
 /** Run the engine on a set of tool IDs. Throws on a tool ID the catalog doesn't know. */
@@ -208,7 +205,7 @@ function withRevoked(revoked: Revoked, toolIds: readonly string[], cap: Capabili
   return result
 }
 
-/** The disconnect fix for one rule (what apply_policy_fix does). Null if the rule is not firing. */
+/** The disconnect fix for one rule (apply_policy_fix's default). Null if the rule is not firing. */
 function disconnectOption(before: Evaluation, ruleId: string): FixOption | null {
   const path = before.paths.find((p) => p.ruleId === ruleId)
   if (!path) return null

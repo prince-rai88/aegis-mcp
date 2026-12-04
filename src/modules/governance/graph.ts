@@ -1,7 +1,9 @@
 import {
     capabilitiesOf,
     capabilitySourcesOf,
+    getAgentRegistry,
     getAgentTools,
+    getRemovedPermissions,
     TOOL_REGISTRY,
     type Capability,
     type ToolRegistry,
@@ -25,8 +27,18 @@ export function toolLabel(toolId: string): string {
     return toolId.charAt(0).toUpperCase() + toolId.slice(1);
 }
 
+/**
+ * The graph for an agent in the per-agent store. Permissions removed by
+ * apply_policy_fix are left out of the graph and listed in removedPermissions,
+ * which is present only when there are some.
+ */
 export function buildCapabilityGraph(agentId: string) {
-    return buildGraph(agentId, getAgentTools(agentId));
+    const graph = buildGraph(agentId, getAgentTools(agentId), getAgentRegistry(agentId));
+    const removed = getRemovedPermissions(agentId);
+    const removedPermissions = Object.entries(removed).flatMap(([toolId, caps]) =>
+        caps.map((capability) => ({ toolId, capability })),
+    );
+    return removedPermissions.length > 0 ? { ...graph, removedPermissions } : graph;
 }
 
 /**

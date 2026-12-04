@@ -73,7 +73,7 @@ Real, live-rendered screenshots — the actual widgets, fed the actual output of
 
 ![Attack path alert showing a critical exfiltration finding with a terminate button](docs/screenshots/attack-path-alert.png)
 
-After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0`. Here both Gmail and Dropbox supply `SEND_EXTERNAL`, so both are disconnected and the agent is left with no tools.
+After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the sink capability and the graph goes back to `riskScore: 0`. Here both Gmail and Dropbox supply `SEND_EXTERNAL`, so both are disconnected and the agent is left with no tools. To keep the tools, pass `fix: "remove_sink_permission"`: Gmail and Dropbox stay connected without `SEND_EXTERNAL`, and the score still drops to 0.
 
 ---
 
@@ -88,7 +88,7 @@ A no-login browser app in [`web/`](web/) that runs the same engine as the MCP se
 What it does:
 
 - **Audit an agent.** Connect tools and see the capability graph, every toxic combination and the risk score, all computed by the engine. Or load a scenario (a support assistant, a meeting notes bot, a data cleanup agent) to start from a realistic setup.
-- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope). Disconnecting the tools, which is what `apply_policy_fix` does, is still offered. Removing one permission is labelled as a simulation, because enforcing it needs a narrower scope in the real integration.
+- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope). Disconnecting the tools, the default of `apply_policy_fix`, is still offered, and the MCP server can apply either kind. Removing one permission is labelled as a simulation, because enforcing it needs a narrower scope in the real integration.
 - **Compare before and after.** After a fix, a table shows the risk score, attack paths, tools and permissions before and after, and the graph can switch back to the agent before the fix.
 - **Undo anything.** Every change is listed in an activity timeline, removed permissions can be restored, and Undo works at any point.
 - **Audit a fleet.** Keep many agents in one workspace, ranked by risk, with a summary of critical findings.
@@ -214,7 +214,7 @@ Both tables are just data (`TOOL_REGISTRY` and `POLICY_RULES`) — adding a 7th 
 - **`connect_tool`** — connects a tool (`gmail`, `dropbox`, `postgres`, `slack`, `filesystem`, `calendar`) to an agent. Wrapped in `OAuthGuard` (scaffolded — enforced only if `OAUTH_REQUIRED=true` is set; open by default for local/demo use).
 - **`get_capability_graph`** — `@Widget('capability-graph')`. Returns nodes, danger edges, active attack paths, and risk score.
 - **`detect_attack_paths`** — `@Widget('attack-path-alert')`. Runs the deterministic rule engine.
-- **`apply_policy_fix`** — disconnects every tool supplying a detected rule's sink capability.
+- **`apply_policy_fix`** — clears a detected rule. By default (`fix: "disconnect_tools"`) it disconnects every tool supplying the rule's sink capability. With `fix: "remove_sink_permission"` or `"remove_source_permission"` it removes only that capability from the tools that supply it and keeps them connected, like narrowing an OAuth scope; the returned graph lists `removedPermissions`. Calling `connect_tool` again on a tool restores its permissions.
 
 **Resource**
 - **`aegis://policies`** — the toxic-combination policy table as JSON.
@@ -249,7 +249,7 @@ Every step below works against the live server — no local setup needed. Connec
 2. **Connect a second tool.** *"Now connect dropbox to demo-agent."* → the agent can now both read private data and send it externally.
 3. **See the risk.** *"Show me its capability graph."* → `get_capability_graph` renders — the exfiltration edge is red. This step is pure deterministic rule matching: zero LLM tokens spent to catch it.
 4. **Get a plain-English explanation.** *"What does this mean?"* → `explain_attack_path` fires — the *only* step in the whole system that calls an LLM, and only because a rule already matched.
-5. **Fix it.** *"Fix it."* → `apply_policy_fix` disconnects every tool supplying the dangerous capability. The graph goes back to `riskScore: 0`.
+5. **Fix it.** *"Fix it."* → `apply_policy_fix` disconnects every tool supplying the dangerous capability. The graph goes back to `riskScore: 0`. Ask it to *"fix it but keep the tools"* instead, and it removes just the permission (`fix: "remove_sink_permission"`). This option is in the code in this repo; the live server has it once it is redeployed.
 
 Use any `agentId` you like — it's just an in-memory key, not a real account.
 
@@ -298,7 +298,7 @@ aegis-mcp/
 │   │   ├── capability.ts              # Capability model + TOOL_REGISTRY
 │   │   ├── detector.ts                # 0-token deterministic detector
 │   │   ├── graph.ts                   # Capability graph builder
-│   │   ├── remediation.ts             # Which tools a fix disconnects
+│   │   ├── remediation.ts             # What a fix disconnects or removes
 │   │   ├── policies.ts                # Toxic-combination policy rules
 │   │   ├── oauth.guard.ts             # Scaffolded OAuth guard
 │   │   ├── governance.tools.ts        # The 4 MCP tools

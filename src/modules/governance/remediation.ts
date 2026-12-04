@@ -17,3 +17,17 @@ export function toolsSupplyingSink(
 ): string[] {
     return connectedTools.filter((toolId) => registry[toolId]?.includes(sink));
 }
+
+/**
+ * The other way to clear a path: remove one of its capabilities from every
+ * connected tool that supplies it, and keep the tools connected. Removing it
+ * from all of them is what guarantees the rule stops firing, for the same
+ * reason as above. Returns the (tool, capability) pairs to remove.
+ */
+export function permissionsToRemove(
+    connectedTools: string[],
+    capability: Capability,
+    registry: ToolRegistry = TOOL_REGISTRY,
+): { toolId: string; capability: Capability }[] {
+    return toolsSupplyingSink(connectedTools, capability, registry).map((toolId) => ({ toolId, capability }));
+}

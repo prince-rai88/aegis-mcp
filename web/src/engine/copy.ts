@@ -88,7 +88,7 @@ export function fixGerund(option: Pick<FixOption, 'kind' | 'capability' | 'tools
 export function fixConsequence(option: FixOption, names: Record<string, string>): string {
   const name = nameIn(names)
   if (option.kind === 'disconnect') {
-    const what = `${option.tools.length === 1 ? 'It supplies' : 'They supply'} ${CAP_LABELS[option.capability]}. This is the fix the Aegis MCP server applies.`
+    const what = `${option.tools.length === 1 ? 'It supplies' : 'They supply'} ${CAP_LABELS[option.capability]}. This is the Aegis MCP server's default fix.`
     return option.after.tools.length === 0 ? `${what} The agent is left with no tools.` : what
   }
   const empty = option.tools.filter((t) => !option.after.graph.edges.some((e) => e.source === `tool:${t}`))
