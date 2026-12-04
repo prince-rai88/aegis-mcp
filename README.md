@@ -29,6 +29,7 @@ Aegis is a Model Context Protocol (MCP) server built on **NitroStack** that audi
 - [Quickstart](#-quickstart)
 - [FAQ](#-faq)
 - [Project Structure](#-project-structure)
+- [Team](#-team)
 
 ---
 
@@ -80,27 +81,35 @@ After clicking **Fix**, `apply_policy_fix` disconnects every tool supplying the 
 
 A no-login browser app in [`web/`](web/) that runs the same engine as the MCP server: the detector, rules and graph are imported from [`src/modules/governance`](src/modules/governance), not copied. Nothing real is connected and nothing is uploaded; the workspace is saved in your browser only.
 
-**▶️ [Watch the 65-second demo](docs/demo/aegis-web-demo.mp4)**
+**▶️ [Watch the demo (about a minute)](docs/demo/aegis-web-demo.mp4)**
 
 ![A finding card with the recommended fix, other fixes, and the fix previewed on the capability graph](docs/screenshots/web-fix.png)
 
 What it does:
 
-- **Audit an agent.** Connect tools and see the capability graph, every toxic combination and the risk score, all computed by the engine.
-- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope). Disconnecting the tools, which is what `apply_policy_fix` does, is still offered. Removed permissions can be restored, and every change can be undone.
+- **Audit an agent.** Connect tools and see the capability graph, every toxic combination and the risk score, all computed by the engine. Or load a scenario (a support assistant, a meeting notes bot, a data cleanup agent) to start from a realistic setup.
+- **Choose how to fix it.** Each finding lists its fixes, scored by the engine and ranked best first. The recommended one usually removes a single permission and keeps the tool (Gmail without *Send External*, like a read-only scope). Disconnecting the tools, which is what `apply_policy_fix` does, is still offered. Removing one permission is labelled as a simulation, because enforcing it needs a narrower scope in the real integration.
+- **Compare before and after.** After a fix, a table shows the risk score, attack paths, tools and permissions before and after, and the graph can switch back to the agent before the fix.
+- **Undo anything.** Every change is listed in an activity timeline, removed permissions can be restored, and Undo works at any point.
 - **Audit a fleet.** Keep many agents in one workspace, ranked by risk, with a summary of critical findings.
 - **Describe your own tools.** Add an internal tool (a CRM, an HR database, a webhook) by choosing the permissions it grants. The engine checks it as you edit.
 - **Import an MCP config.** Paste or upload `claude_desktop_config.json`, `.mcp.json` or VS Code `mcp.json`. Only server names, package names and URL hostnames are kept. Values under `env` and `headers` are never read, and command arguments that could hold a password or path are skipped. A built-in tool is suggested only when the name clearly matches, and you review every server first.
-- **Share an inventory.** Export the workspace as a versioned JSON file (names and permissions only) that a teammate can import.
+- **Share the result.** Copy a link that opens the same agent in another browser, export a JSON report of the findings, or export the whole workspace (names and permissions only) for a teammate to import.
+- **Move quickly.** Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> for the command menu. A short tour runs on the first visit, and the app has light and dark themes.
+
+![After a fix: the before and after table, and the graph switched back to the agent before the fix](docs/screenshots/web-before-after.png)
 
 ![The fleet view listing agents by risk, with a share panel](docs/screenshots/web-fleet.png)
 
 ```bash
 cd web
 npm install
-npm run dev     # http://localhost:5173
-npm test        # Vitest
+npm run dev        # http://localhost:5173
+npm test           # unit and component tests (Vitest)
+npm run test:e2e   # browser tests in Chrome (Playwright), including axe accessibility checks
 ```
+
+The browser tests run the main flow end to end: the tour, auditing and fixing an agent, before and after, undo, saving across a reload, importing an MCP config without keeping secrets, opening a share link and the command menu. They also run axe (WCAG 2.1 A and AA) on four screens, including the command menu and the tour, in both themes. Lighthouse scores the app 100 for accessibility on the first visit and on the findings view, in light and dark.
 
 See [`web/README.md`](web/README.md) for details.
 
@@ -308,6 +317,17 @@ aegis-mcp/
 │   └── preview-widgets.html           # Local widget preview, no Studio needed
 └── README.md
 ```
+
+---
+
+## 👥 Team
+
+Built by the people in this repository's [commit history](https://github.com/shreyascode11/aegis-mcp/graphs/contributors):
+
+- Shreyas ([@shreyascode11](https://github.com/shreyascode11))
+- Prince Rai ([@prince-rai88](https://github.com/prince-rai88))
+- [@itsTulsi](https://github.com/itsTulsi)
+- Rajdeep Shaw ([@rajdeep-pixel](https://github.com/rajdeep-pixel))
 
 ---
 

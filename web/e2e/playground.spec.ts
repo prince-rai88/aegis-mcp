@@ -90,16 +90,28 @@ test('a share link opens the same agent in a new tab', async ({ page, context })
 })
 
 test('everything is reachable from the command menu', async ({ page }) => {
+  // Start dark (the page follows the system theme), so switching to light is a real change.
+  await page.emulateMedia({ colorScheme: 'dark' })
   await openFresh(page)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('heading', { level: 1, name: 'Sample agent' })).toBeVisible()
   await page.keyboard.press(commandKey)
   await expect(page.getByRole('combobox', { name: 'Search commands' })).toBeFocused()
   await page.keyboard.type('everything')
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Commands' })).toBeHidden()
   await expect(page.getByRole('article', { name: 'Destructive automation' })).toBeVisible()
 
   await page.keyboard.press(commandKey)
   await page.keyboard.type('light theme')
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Commands' })).toBeHidden()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
+  // Nothing matching: the menu says so and stays open.
+  await page.keyboard.press(commandKey)
+  await page.keyboard.type('light theme')
+  await expect(page.getByText('No commands match.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Commands' })).toBeHidden()
 })
