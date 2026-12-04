@@ -1,0 +1,42 @@
+/*
+ * Aegis design tokens (AEGIS_UI_SPEC.md §7). This file is the single source of
+ * colour values: src/styles/contrast.test.ts reads it and checks WCAG contrast
+ * for both themes, so keep one `--name: #RRGGBB;` declaration per line.
+ *
+ * Added beyond the spec, both contrast-checked:
+ *   --on-accent      text on accent fills (white on the dark accent is only 2.1:1)
+ *   --border-strong  outlines of controls, which need 3:1 (the spec border is decorative)
+ *   --surface-muted  subtle fills (hover, muted chips)
+ */
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0a0f1c;
+  --surface: #111a2e;
+  --surface-muted: #172238;
+  --border: #1f2a44;
+  --border-strong: #64759a;
+  --text: #e5edf8;
+  --muted-text: #9fb0cc;
+  --accent: #38bdf8;
+  --on-accent: #0a0f1c;
+  --critical: #fb7185;
+  --high: #fbbf24;
+  --clear: #2dd4bf;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #f5f7fb;
+  --surface: #ffffff;
+  --surface-muted: #eaeff6;
+  --border: #d5dce8;
+  --border-strong: #6b7a90;
+  --text: #0f172a;
+  --muted-text: #475569;
+  --accent: #0369a1;
+  --on-accent: #ffffff;
+  --critical: #be123c;
+  --high: #92400e;
+  --clear: #0f766e;
+}
