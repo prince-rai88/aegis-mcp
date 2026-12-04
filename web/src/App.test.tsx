@@ -46,7 +46,7 @@ describe('the demo works by keyboard', () => {
     const card = within(findings).getByRole('article', { name: 'Data exfiltration' })
     expect(within(card).getByText('Critical')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Apply fix' })).toHaveAccessibleDescription(
-      'Recommended fix: Remove Send External from Gmail and Dropbox. Gmail and Dropbox stay connected without this permission. Risk score 1.0 to 0.0.',
+      'Recommended fix: Remove Send External from Gmail and Dropbox. Simulation Gmail and Dropbox stay connected without this permission. Risk score 1.0 to 0.0. Removing one permission is a simulation. Enforcing it needs a narrower scope in the integration, such as a read-only OAuth scope.',
     )
 
     // The other fixes, including the MCP server's disconnect, are one key away.
@@ -70,7 +70,7 @@ describe('the demo works by keyboard', () => {
     expect(notice).toHaveFocus()
     expect(notice).toHaveTextContent('Fixed Data exfiltration by removing Send External from Gmail and Dropbox.')
     expect(screen.getByText('was 1.0 before the fix')).toBeInTheDocument()
-    const removedTile = screen.getByText('Permissions removed').parentElement!
+    const removedTile = within(screen.getByRole('region', { name: 'Summary' })).getByText('Permissions removed').parentElement!
     expect(removedTile).toHaveTextContent('Permissions removed2from Gmail and Dropbox')
     expect(screen.getByRole('button', { name: 'Remove Gmail' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore Gmail permissions' })).toBeInTheDocument()
