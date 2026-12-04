@@ -1,42 +1,46 @@
 /*
- * Aegis design tokens (AEGIS_UI_SPEC.md §7). This file is the single source of
- * colour values: src/styles/contrast.test.ts reads it and checks WCAG contrast
- * for both themes, so keep one `--name: #RRGGBB;` declaration per line.
+ * Aegis design tokens. This file is the single source of colour values:
+ * src/styles/contrast.test.ts reads it and checks WCAG contrast for both
+ * themes, so keep one `--name: #RRGGBB;` declaration per line.
  *
- * Added beyond the spec, both contrast-checked:
- *   --on-accent      text on accent fills (white on the dark accent is only 2.1:1)
- *   --border-strong  outlines of controls, which need 3:1 (the spec border is decorative)
+ * Direction: industrial safety signage (ANSI Z535). The chrome is neutral
+ * graphite (dark) or sign-stock white (light), and colour is reserved for
+ * meaning: red = danger (critical), orange = warning (high), green = safe
+ * condition (clear), blue = information and actions (accent).
+ *
+ *   --on-accent      text on accent fills
+ *   --border-strong  outlines of controls, which need 3:1 (--border is decorative)
  *   --surface-muted  subtle fills (hover, muted chips)
  */
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --background: #0a0f1c;
-  --surface: #111a2e;
-  --surface-muted: #172238;
-  --border: #1f2a44;
-  --border-strong: #64759a;
-  --text: #e5edf8;
-  --muted-text: #9fb0cc;
-  --accent: #38bdf8;
-  --on-accent: #0a0f1c;
-  --critical: #fb7185;
-  --high: #fbbf24;
-  --clear: #2dd4bf;
+  --background: #161719;
+  --surface: #1f2023;
+  --surface-muted: #292b2f;
+  --border: #33363b;
+  --border-strong: #767b83;
+  --text: #f2f0eb;
+  --muted-text: #a8abb0;
+  --accent: #5b9bff;
+  --on-accent: #161719;
+  --critical: #ff5a5f;
+  --high: #ff9f43;
+  --clear: #3dd68c;
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --background: #f5f7fb;
+  --background: #f2f3f4;
   --surface: #ffffff;
-  --surface-muted: #eaeff6;
-  --border: #d5dce8;
-  --border-strong: #6b7a90;
-  --text: #0f172a;
-  --muted-text: #475569;
-  --accent: #0369a1;
+  --surface-muted: #e8eaec;
+  --border: #d2d5d9;
+  --border-strong: #757a81;
+  --text: #16171a;
+  --muted-text: #52565d;
+  --accent: #0050b3;
   --on-accent: #ffffff;
-  --critical: #be123c;
-  --high: #92400e;
-  --clear: #0f766e;
+  --critical: #c8102e;
+  --high: #b24300;
+  --clear: #00754a;
 }
